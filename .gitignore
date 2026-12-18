@@ -1,0 +1,9 @@
+node_modules/
+.astro/
+dist/
+.fern/
+fern/.fern/
+fern/.guest-session
+.env
+.env.*
+.DS_Store

@@ -1,0 +1,20 @@
+{
+  "name": "snowmoon-docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "npm exec --yes --package=fern-api@5.252.5 -- fern docs dev",
+    "check:fern": "npm exec --yes --package=fern-api@5.252.5 -- fern check",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.3.0",
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.2"
+  }
+}
