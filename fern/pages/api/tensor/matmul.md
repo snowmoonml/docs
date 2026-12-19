@@ -1,0 +1,31 @@
+---
+title: "sm.matmul"
+---
+
+```lua
+sm.matmul(left, right)
+Tensor:matmul(right)
+```
+
+Computes a vector, matrix, or batched matrix product.
+
+## Parameters
+
+The two tensors must share a device. Each operand has rank at least one. The last extent of `left` must match the second-to-last extent of `right`, or the only extent if `right` is a vector. Leading batch axes broadcast.
+
+## Returns
+
+An FP32 tensor. A left vector omits the matrix-row axis in the result. A right vector omits the matrix-column axis. Two vectors return a scalar dot product.
+
+## Errors
+
+Raises on mismatched inner dimensions, incompatible batch shapes, or unsupported dtypes. The [CUDA precision policy](/api/runtime/matmul-precision) controls eligible FP32 products.
+
+## Example
+
+```lua
+local sm = require("snowmoon")
+local a = sm.tensor({1, 2, 3, 4}, {2, 2})
+local b = sm.tensor({2, 3})
+print(a:matmul(b):get(2)) -- 18
+```

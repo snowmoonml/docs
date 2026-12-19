@@ -3,12 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@9.0.0",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "dev": "npm exec --yes --package=fern-api@5.252.5 -- fern docs dev",
-    "check:fern": "npm exec --yes --package=fern-api@5.252.5 -- fern check",
+    "dev": "pnpm dlx fern-api@5.252.5 docs dev",
+    "check:fern": "pnpm dlx fern-api@5.252.5 check",
     "build": "astro build",
     "preview": "astro preview"
   },

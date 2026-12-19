@@ -1,20 +1,21 @@
 ---
-title: Engine
+title: Install Snowmoon ML
 description: Install Snowmoon ML and run a first training example.
 ---
 
 ## Install from source
 
 Clone the [engine repository](https://github.com/snowmoonml/snowmoonml) on
-64-bit macOS or Linux. From that checkout, run:
+64-bit macOS or Linux. The installer checks Git, GNU Make, a C compiler,
+and LuaRocks. Run these commands from the checkout.
 
 ```sh
 ./install
 snowmoon doctor
 ```
 
-The installer checks build prerequisites. Add `$HOME/.local/bin` to your
-`PATH` if the shell cannot find `snowmoon`.
+If the shell cannot find `snowmoon`, add `$HOME/.local/bin` to `PATH`.
+Run `./install --check` to check prerequisites before building.
 
 ## Run a Lua script
 
@@ -22,16 +23,10 @@ The installer checks build prerequisites. Add `$HOME/.local/bin` to your
 snowmoon run examples/quickstart.lua
 ```
 
-The example trains a two-point classifier on the CPU. To try autograd in
-your own script:
+The example trains a two-point classifier on the CPU with no dataset download.
 
-```lua
-local sm = require("snowmoon")
-local x = sm.tensor({1, 2, 3}, nil, { requires_grad = true })
-local loss = (x * x):sum()
-loss:backward()
-print(x.grad:get(3)) -- 6
+```text
+cpu | loss 0.693147 -> 0.021477 | 2/2 correct
 ```
 
-See the [engine guide](https://github.com/snowmoonml/snowmoonml/blob/main/docs/guide.md)
-for the tensor and training APIs, checkpoint resume, and CUDA setup.
+Continue with [your first training script](/training) or [set up CUDA](/cuda).

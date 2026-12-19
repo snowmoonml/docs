@@ -1,0 +1,21 @@
+---
+title: "sm.nn.Conv2d"
+---
+
+```lua
+sm.nn.Conv2d(in_channels, out_channels, kernel, options)
+```
+
+Constructs a channels-last spatial convolution.
+
+## Parameters
+
+`kernel`, `stride`, and `padding` accept a number or a height-width pair. Options default to `stride = 1`, `padding = 0`, `groups = 1`, and `bias = true`. Options also accept `seed` and `device`.
+
+## Returns
+
+A Module mapping `{batch, height, width, in_channels}` to `{batch, output_height, output_width, out_channels}`. Each output spatial dimension uses `1 + floor((input + 2 * padding - kernel) / stride)`, clamped to zero.
+
+## Errors
+
+Groups must divide both input and output channel counts.

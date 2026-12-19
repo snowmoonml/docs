@@ -1,0 +1,17 @@
+---
+title: "sm.nn.AvgPool2d"
+---
+
+```lua
+sm.nn.AvgPool2d(kernel, options)
+```
+
+Constructs a channels-last spatial average pooling layer.
+
+## Parameters
+
+Uses the kernel, stride and padding rules of [MaxPool2d](/api/nn/max-pool2d). `options.count_include_pad` defaults to `true`. Set it to `false` to exclude padded positions from the denominator.
+
+## Returns
+
+A parameter-free Module mapping `{B, H, W, C}` to `{B, H_out, W_out, C}`.

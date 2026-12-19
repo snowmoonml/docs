@@ -8,10 +8,115 @@ colors:
 navigation:
   - page: Overview
     path: pages/index.md
-  - page: Engine
-    path: pages/engine.md
-  - page: Notebook
-    path: pages/notebook.md
+  - section: Get started
+    skip-slug: true
+    contents:
+      - page: Install Snowmoon ML
+        slug: engine
+        path: pages/engine.md
+      - page: Train your first model
+        slug: training
+        path: pages/training.md
+      - page: Build a model from layers
+        slug: models
+        path: pages/models.md
+  - section: Training guides
+    skip-slug: true
+    contents:
+      - page: CUDA
+        path: pages/cuda.md
+      - page: Save and resume
+        slug: checkpoints
+        path: pages/checkpoints.md
+      - page: Train with microbatches
+        slug: batching
+        path: pages/batching.md
+      - page: Activation recomputation
+        slug: recomputation
+        path: pages/recomputation.md
+      - page: Training examples
+        slug: examples
+        path: pages/examples.md
+  - section: Notebook
+    skip-slug: true
+    contents:
+      - page: Start a notebook
+        slug: notebook
+        path: pages/notebook.md
+      - page: Files and workspaces
+        slug: notebook-workspace
+        path: pages/notebook-workspace.md
+      - page: Display results
+        slug: notebook-output
+        path: pages/notebook-output.md
+  - section: Lua API
+    slug: api
+    path: pages/api/index.md
+    contents:
+      - folder: pages/api/tensor
+        title: Tensor creation and methods
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/pointwise
+        title: Elementwise operations
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/nn
+        title: Layers and losses
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/optim
+        title: Optimizers
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/autograd
+        title: Autograd
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/runtime
+        title: CUDA and execution
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/random
+        title: Random numbers
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/checkpoint
+        title: Checkpoints
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/extension
+        title: Native operator context
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/audio
+        title: Audio and metrics
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/notebook
+        title: Notebook Lua API
+        title-source: frontmatter
+        collapsed: true
+  - section: Reference guides
+    skip-slug: true
+    contents:
+      - page: Tensors and gradients
+        slug: tensors
+        path: pages/tensors.md
+      - page: Neural networks and optimizers
+        slug: nn-reference
+        path: pages/nn-reference.md
+      - page: How autograd handles gradients
+        slug: autograd-notes
+        path: pages/autograd-notes.md
+      - page: Command line
+        slug: cli
+        path: pages/cli.md
+      - page: Extend autograd
+        slug: custom-ops
+        path: pages/custom-ops.md
+  - page: Troubleshooting
+    path: pages/troubleshooting.md
   - page: Contributing
     path: pages/contributing.md
 navbar-links:

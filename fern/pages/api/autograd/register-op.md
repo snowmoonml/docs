@@ -1,0 +1,21 @@
+---
+title: "sm.register_op"
+---
+
+```lua
+sm.register_op(name, specification)
+```
+
+Registers an eager named operator and returns a callable that dispatches by input device.
+
+## Parameters
+
+`name` has the form `package::name`. `specification.forward` maps CPU and CUDA device names to callbacks taking `(context, ...)`. Optional fields include `backward`, `mutates`, `aliases`, and `cuda_kernels`.
+
+## Returns
+
+An eager callable. See the [kernel and context contract](https://github.com/snowmoonml/snowmoonml/blob/main/docs/guide.md#register-a-named-operator).
+
+## Errors
+
+Raises for duplicate or invalid names, a missing device implementation, undeclared aliases, or writes that violate the mutation declaration.
