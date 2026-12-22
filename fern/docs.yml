@@ -153,6 +153,9 @@ navigation:
       - page: Extend autograd
         slug: custom-ops
         path: pages/custom-ops.md
+      - page: Comparison with PyTorch and JAX
+        slug: comparison
+        path: pages/comparison.md
   - page: Troubleshooting
     path: pages/troubleshooting.md
   - page: Contributing
