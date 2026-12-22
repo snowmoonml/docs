@@ -4,9 +4,10 @@ title: "sm.nn.silu"
 
 ```lua
 sm.nn.silu(input)
+sm.nn.SiLU()
 ```
 
-Applies the sigmoid linear unit, `x * sigmoid(x)`, elementwise. SiLU is also called Swish with a coefficient of one.
+Applies the sigmoid linear unit, `x * sigmoid(x)`, elementwise. SiLU is also called Swish with a coefficient of one. `sm.nn.SiLU()` wraps it in a parameter-free module.
 
 Accepts an FP32 or BF16 tensor on CPU or CUDA. The result has the input shape, dtype, and device. BF16 inputs use wider arithmetic and round at the output. The backward rule returns an FP32 gradient and preserves representable values for large negative inputs.
 

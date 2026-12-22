@@ -4,9 +4,21 @@ title: "sm.full"
 
 ```lua
 sm.full(shape, value, options)
+sm.ones_like(input, options)
+sm.full_like(input, value, options)
+sm.rand_like(input, source, options)
+sm.randn_like(input, source, options)
 ```
 
 Creates a contiguous tensor with every element set to `value`.
+
+`zeros_like`, `ones_like`, and `full_like` preserve the input shape and copy
+its device and dtype unless `options` overrides them. `options` accepts
+`dtype`, `device`, and `requires_grad`. `rand_like` and `randn_like` require
+an explicit generator or key, sample in float32, and cast to the requested
+floating dtype. They reproduce the same values from the same generator state
+or key. Integer inputs require an explicit floating `dtype` for random or
+fill values with `requires_grad`.
 
 ## Parameters
 

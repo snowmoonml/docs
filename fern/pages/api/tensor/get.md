@@ -4,9 +4,11 @@ title: "Tensor:get"
 
 ```lua
 Tensor:get(...)
+Tensor:item()
 ```
 
-Reads the value at one logical position.
+Reads the value at one logical position. `Tensor:item()` is a convenience for
+a tensor with exactly one element in any shape, including a scalar shape `{}`.
 
 ## Parameters
 
