@@ -3,8 +3,23 @@ instances:
 title: Snowmoon
 colors:
   accent-primary:
-    light: "#304E86"
-    dark: "#8CAEEA"
+    light: "#526A92"
+    dark: "#94BCE5"
+  background:
+    light: "#FFFFFF"
+    dark: "#15171A"
+  sidebar-background:
+    light: "#F7F7F7"
+    dark: "#1B1E21"
+  header-background:
+    light: "#FFFFFF"
+    dark: "#15171A"
+  card-background:
+    light: "#FFFFFF"
+    dark: "#1B1E21"
+  border:
+    light: "#E2E8F0"
+    dark: "#393E42"
 navigation:
   - page: Overview
     path: pages/index.md
