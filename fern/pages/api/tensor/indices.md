@@ -10,7 +10,7 @@ Creates a contiguous integer tensor for indexing operations.
 
 ## Parameters
 
-`values` and `shape` follow [sm.tensor](/api/tensor/tensor). The optional `options` accepts `device` and `dtype`. The dtype defaults to `int32`. Use `int64` for wide indices.
+`values` and `shape` follow [sm.tensor](/api/tensor/tensor). The optional `options` accepts `device` and `dtype`. The dtype defaults to `int64`. Use `{ dtype = "int32" }` for compact indices when all values fit. Reading an `int64` element returns a LuaJIT `int64_t`. Use `tonumber` for Lua table keys or APIs that require a Lua number when the value fits its exact range.
 
 ## Returns
 

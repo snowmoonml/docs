@@ -14,6 +14,8 @@ Writes named tensor and state components to a checkpoint file.
 
 Pass a module directly to save its parameters and persistent buffers. The writer reads these tensors during the synchronous call, so save between training updates.
 
+Save an optimizer beside its model to associate optimizer state with named parameters. A bound optimizer requires all its parameters to have names in the saved modules.
+
 ## Returns
 
 No values. The file is published atomically.

@@ -11,17 +11,19 @@ To initialize every element to the same value, use [`sm.full`](/api/tensor/full)
 
 ## Parameters
 
-- `values` — numeric array. An `int64` tensor also accepts exact LuaJIT `int64_t` values.
+- `values` — numeric array, or an array of booleans for `bool` storage. An `int64` tensor also accepts exact LuaJIT `int64_t` values.
 - `shape` — optional table of nonnegative integer extents. Defaults to `{#values}`. Use `{}` for a scalar.
 - `options` — optional table with `dtype` (default `float32`), `device` (default `cpu`), and `requires_grad` (default `false`).
 
 ## Returns
 
-A Tensor of the requested shape. Supported dtypes are `float32`, `bfloat16`, `int32`, and `int64`.
+A Tensor of the requested shape. Storage dtypes include `float16`, `bfloat16`,
+`float32`, `float64`, `int32`, `int64`, and `bool`. Check the operator and
+[device support](/support) for narrower dtype limits.
 
 ## Errors
 
-The number of values must equal the product of the extents. Integer tensors cannot require gradients.
+The number of values must equal the product of the extents. Integer and boolean tensors cannot require gradients.
 
 ## Example
 

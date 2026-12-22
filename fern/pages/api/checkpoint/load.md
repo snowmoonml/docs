@@ -12,6 +12,8 @@ Restores named components into objects created by the caller.
 
 Supply the same component names. Tensor destinations must match saved shape and dtype. A module loads into its registered tensors. Custom components prepare a commit function from saved state. [Module:load_state_dict](/api/nn/module-load-state-dict)
 
+With a model and its optimizer in the same checkpoint, moments are matched by each parameter's full path. Keep the optimizer group assignments and settings when resuming. An optimizer saved by itself is restored in parameter order.
+
 ## Returns
 
 No values. Existing destinations are updated after validation.

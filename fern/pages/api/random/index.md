@@ -10,3 +10,4 @@ title: "Random numbers"
 - [`sm.rand`](/api/random/rand)
 - [`sm.randn`](/api/random/randn)
 - [`Generator:state_dict`](/api/random/state-dict)
+- [Integer, Bernoulli, categorical, and token sampling](/api/random/distributions)

@@ -29,4 +29,5 @@ The example trains a two-point classifier on the CPU with no dataset download.
 cpu | loss 0.693147 -> 0.021477 | 2/2 correct
 ```
 
-Continue with [your first training script](/training) or [set up CUDA](/cuda).
+Continue with [your first training script](/training), set up [CUDA](/cuda) or
+[Apple Metal](/metal), or check [platform and feature support](/support).

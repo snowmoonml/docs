@@ -23,7 +23,7 @@ Values are flat and row-major. Both axis numbers and indices start at **1**. Sup
 | Multiply matrices | `x:matmul(y)` supports vectors, matrices, and broadcastable batches |
 | Move or convert | `x:to("cuda")` or `x:cast("bfloat16")` |
 | Join | `sm.concat({a, b}, axis)` joins along an existing axis |
-| Stack | `sm.stack({a, b})` joins equal shapes along a new first axis |
+| Stack | `sm.stack({a, b}, axis)` joins equal shapes along a new axis, with axis 1 as the default |
 
 Elementwise operations broadcast from the trailing dimensions. Views share backing storage. A write such as `set_` through a view can change the original tensor. During backward, Snowmoon checks the versions of saved tensors to catch intervening writes.
 
@@ -37,7 +37,7 @@ local picked = x:gather(1, sm.indices({3, 1, 3}))
 print(picked:get(1), picked:get(2), picked:get(3)) -- 30  10  30
 ```
 
-`sm.indices` defaults to `int32` and accepts `{ dtype = "int64" }`. `gather` returns the index tensor's shape. `take_along_axis` also broadcasts over the other axes. Repeated reads add their gradient contributions. `scatter` rejects duplicate destinations, and `scatter_add` adds repeated contributions. CUDA atomic additions can vary in floating-point accumulation order.
+`sm.indices` defaults to `int64` and accepts `{ dtype = "int32" }`. `gather` returns the index tensor's shape. `take_along_axis` also broadcasts over the other axes. Repeated reads add their gradient contributions. `scatter` rejects duplicate destinations, and `scatter_add` adds repeated contributions. CUDA atomic additions can vary in floating-point accumulation order.
 
 [`argmax`](/api/tensor/argmax) returns one-based indices of the first maximum. Its output defaults to `int64`. Pass `"int32"` as the final argument for a compact index tensor when the reduction fits that type.
 
@@ -60,4 +60,4 @@ reusing a forward pass, and errors caused by modifying saved tensors.
 
 Pass `sm.random.generator(seed)` to `sm.rand` or `sm.randn` for a stream of draws. Save the generator with your training state. Pass `sm.random.key(seed)` for a repeatable draw and use `sm.random.fold_in(key, id)` to derive a key for each sample or step.
 
-For operation contracts, casting rules, and extension APIs, see the [engine reference](https://github.com/snowmoonml/snowmoonml/blob/main/docs/guide.md#tensor-api-and-local-packaging).
+For dtype rules and reproducibility, see [Numerical behavior](/numerics). Use the [Lua API reference](/api) for individual operations.

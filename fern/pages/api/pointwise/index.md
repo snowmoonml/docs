@@ -34,3 +34,5 @@ title: "Elementwise operations"
 - [`sm.tanh_`](/api/pointwise/tanh-inplace)
 - [`sm.tanh`](/api/pointwise/tanh)
 - [`sm.where`](/api/pointwise/where)
+- [Sigmoid, softplus, and stable logarithms](/api/pointwise/numerical)
+- [Finite values and truth reductions](/api/pointwise/predicates)

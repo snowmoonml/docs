@@ -1,17 +1,40 @@
 ---
-title: "sm.nn.dropout"
+title: "Dropout"
 ---
 
+## Module
+
 ```lua
-sm.nn.dropout(input, probability, seed)
+local layer = sm.nn.Dropout(probability, options)
+local output = layer(input, source)
+sm.nn.dropout(input, probability, source)
 ```
 
-Zeros selected elements and scales survivors by `1 / (1 - probability)`.
+The module starts in training mode. In training it zeroes selected
+elements and scales survivors by `1 / (1 - probability)`. In evaluation it
+returns the original tensor. Use `layer:eval()`, `layer:train()`, or
+`layer:call({ training = false }, input)`. `sm.no_grad` controls gradient
+recording independently.
 
-## Parameters
+- `probability` is the drop probability in `[0, 1)` and defaults to `0.5`.
+- `options.seed` initializes the layer's Philox generator. Pass
+  `options.generator` instead to share an existing Snowmoon generator.
+- `source` optionally supplies a generator or immutable random key for the
+  current forward. Reusing an immutable key repeats the mask.
+- `input` is an FP32 or BF16 tensor on CPU or CUDA. The output has the same
+  shape, device, and dtype.
 
-`probability` is in `[0, 1)`. `seed` is a required unsigned 32-bit integer. The same input shape and seed reproduce the mask. Call dropout where the training loop needs it.
+Save `layer.generator:state_dict()` alongside the training checkpoint to
+resume the stream. Evaluation, empty tensors, zero probability, and backward
+leave the generator position unchanged.
 
-## Returns
+## Functional operator
 
-A Tensor with the input shape. Backward reuses the forward mask.
+```lua
+sm.nn.dropout(input, probability, source)
+```
+
+The functional operator always applies dropout. A generator or immutable
+random key supports FP32 and BF16. Use an immutable key inside `sm.jit` or
+`sm.remat`. Passing an unsigned 32-bit integer selects the original FP32
+seeded operator. Both forms reuse the forward mask in backward.

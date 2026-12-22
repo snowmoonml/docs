@@ -28,6 +28,20 @@ standalone static site to `dist/`. The build uses dependencies pinned in
 `pnpm-lock.yaml` and requires no Fern account or token. Serve `dist/`
 from the root of any static web server.
 
+## Verify changes
+
+```sh
+pnpm build
+pnpm check:docs
+pnpm check:engine ../snowmoon-engine
+```
+
+CI checks internal links and heading anchors in the built site. The engine
+check needs a local engine checkout with its pinned LuaJIT built. It compares
+the API reference against that checkout and runs selected Lua examples using
+the engine's launcher. Give the command the engine path if the checkout has
+a different name or location.
+
 Fern production hosting uses its own publishing workflow. Fern’s
 [self-hosted production renderer](https://buildwithfern.com/learn/docs/self-hosted/set-up)
 is an Enterprise feature. The Starlight build has its own theme.

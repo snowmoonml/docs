@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "pnpm dlx fern-api@5.252.5 docs dev",
     "check:fern": "pnpm dlx fern-api@5.252.5 check",
+    "check:docs": "node scripts/check-docs.mjs",
+    "check:engine": "node scripts/check-docs.mjs --engine",
     "build": "astro build",
     "preview": "astro preview"
   },

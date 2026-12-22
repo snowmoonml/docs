@@ -13,4 +13,6 @@ Run these commands from the engine checkout. The examples fetch or prepare their
 | Speech Commands | A Conv1d classifier for one-second audio clips | Run `make kws-features` to prepare features, then `make kws KWS_STEPS=1` for a CPU check. |
 | LibriSpeech | A CTC speech recognizer | Follow the [speech recognition guide](https://github.com/snowmoonml/snowmoonml/blob/main/docs/guide.md#train-and-evaluate-speech-recognition) to prepare data and measure word error rate. |
 
-Short runs verify the training path. For measured quality, evaluation splits, and comparable settings, see the [benchmark suite](https://github.com/snowmoonml/snowmoonml/tree/main/benchmarks).
+## Benchmarks
+
+Short runs verify the training path. Use [Benchmark and profile training](/performance) for timed updates and CUDA traces. For measured quality, evaluation splits, and comparable settings, see the [benchmark suite](https://github.com/snowmoonml/snowmoonml/tree/main/benchmarks).

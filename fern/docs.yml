@@ -14,6 +14,9 @@ navigation:
       - page: Install Snowmoon ML
         slug: engine
         path: pages/engine.md
+      - page: Platform and feature support
+        slug: support
+        path: pages/support.md
       - page: Train your first model
         slug: training
         path: pages/training.md
@@ -25,15 +28,24 @@ navigation:
     contents:
       - page: CUDA
         path: pages/cuda.md
+      - page: Apple Metal
+        slug: metal
+        path: pages/metal.md
       - page: Save and resume
         slug: checkpoints
         path: pages/checkpoints.md
+      - page: Train and resume across epochs
+        slug: training-epochs
+        path: pages/training-epochs.md
       - page: Train with microbatches
         slug: batching
         path: pages/batching.md
       - page: Activation recomputation
         slug: recomputation
         path: pages/recomputation.md
+      - page: Benchmark and profile training
+        slug: performance
+        path: pages/performance.md
       - page: Training examples
         slug: examples
         path: pages/examples.md
@@ -74,7 +86,7 @@ navigation:
         title-source: frontmatter
         collapsed: true
       - folder: pages/api/runtime
-        title: CUDA and execution
+        title: Devices and execution
         title-source: frontmatter
         collapsed: true
       - folder: pages/api/random
@@ -85,12 +97,20 @@ navigation:
         title: Checkpoints
         title-source: frontmatter
         collapsed: true
+      - folder: pages/api/data
+        title: Data loading
+        title-source: frontmatter
+        collapsed: true
       - folder: pages/api/extension
         title: Native operator context
         title-source: frontmatter
         collapsed: true
       - folder: pages/api/audio
         title: Audio and metrics
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/metrics
+        title: Classification metrics
         title-source: frontmatter
         collapsed: true
       - folder: pages/api/notebook
@@ -103,6 +123,9 @@ navigation:
       - page: Tensors and gradients
         slug: tensors
         path: pages/tensors.md
+      - page: Numerical behavior
+        slug: numerics
+        path: pages/numerics.md
       - page: Neural networks and optimizers
         slug: nn-reference
         path: pages/nn-reference.md

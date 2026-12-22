@@ -37,6 +37,8 @@ each microbatch mean by `microbatch_size / total`. If your recipe uses
 gradient clipping, apply it after all microbatches and before the update.
 Changing the split can change dropout draws and floating-point addition order.
 
+For padded token batches, use cross-entropy with `reduction = "sum"` and divide each microbatch's summed loss by the total number of included targets in the effective batch. A short or heavily padded microbatch contributes in proportion to its valid tokens. [Masked cross-entropy](/api/nn/cross-entropy)
+
 ## Choose a size on CUDA
 
 In the six-layer Shakespeare example, `--microbatch` must divide the

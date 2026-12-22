@@ -1,0 +1,48 @@
+---
+title: "Checkpointable streams"
+---
+
+```lua
+local source = sm.data.lines("records.txt")
+local loader = sm.data.stream(source, { batch_size = 32 })
+local records = loader()
+sm.checkpoint.save("run.chk", { data = loader, model = model, optimizer = optimizer })
+source:close()
+```
+
+## `sm.data.stream(source, options)`
+
+Returns a callable loader with `next()`, `state_dict()`, and
+`load_state_dict(state)`. It yields dense arrays of records by default
+and returns `nil` at EOF.
+
+- `batch_size` defaults to 1.
+- `drop_last = true` discards a partial final batch.
+- `collate(records)` can return one or more values, such as inputs and
+  targets on CUDA. Its first result must be non-nil. Give the collation
+  recipe a nonempty `collate_id` so restore can check for changes.
+
+Custom sources implement `source:initial_cursor()`,
+`source:read(cursor)`, and `source:fingerprint()`. Each read returns a
+record and a cursor for the following record. A nil record signals EOF.
+Cursors can contain strings, booleans, finite numbers, and plain tables.
+Use `source:validate_cursor(cursor)` to reject invalid cursor values
+before loading a checkpoint. The source fingerprint should identify the
+data, ordering, and decoding recipe.
+
+The loader commits after a complete batch has been read and collated.
+On an error it retries from the same cursor. Implement readers so the
+same cursor yields the same record. Save the loader after completing
+the corresponding training update.
+
+## `sm.data.lines(path, options)`
+
+Creates a sequential source for a local file, with one string per line.
+The last line may omit its newline. Restore validates the byte offset
+and reads future records from that boundary. The source remains open
+until `source:close()` or garbage collection.
+
+Opening a file computes a content fingerprint in bounded memory. An
+identical relocated file can resume. Pass `options.fingerprint` if you
+already have a verified immutable content identity and want to skip
+scanning the file. Keep the underlying file immutable while it is open.

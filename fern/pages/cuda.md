@@ -5,7 +5,7 @@ description: Check CUDA readiness, choose precision, and inspect memory.
 
 ## Check your setup
 
-GPU execution uses Linux, a compatible NVIDIA driver, and CUDA 12.x or 13.x runtime, NVRTC, and cuBLAS libraries. Snowmoon supports compute capability 7.5 and newer. Run this on the GPU host.
+Run this on the GPU host. See [platform and feature support](/support) for runtime requirements and tested configurations.
 
 ```sh
 snowmoon doctor --require-cuda
@@ -30,6 +30,8 @@ Construct inputs, model parameters, and targets on the same device. `:to(device)
 | Default FP32 | Start here for a baseline. |
 | `sm.matmul_precision("bfloat16", fn)` | Eligible FP32 matmuls use BF16 arithmetic with FP32 inputs and outputs. Put forward and backward inside the scope to apply the policy in both. |
 | `sm.autocast("bfloat16", fn)` | Stores selected eager activations in BF16. The current policy covers eligible exact GELU and fused causal attention probabilities. |
+| `sm.autocast({ activations = "bfloat16" }, fn)` | Adds eligible Linear and SiLU activations to the BF16 storage policy. |
+| `sm.autocast("float16", fn)` | Runs eligible CUDA matrix products with FP16 operands and FP32 accumulation. Use [dynamic loss scaling](/api/optim/grad-scaler) for FP16 training. |
 
 Both BF16 scopes require Ampere or newer. You can combine them. Compare validation loss, update time, and peak memory on your own workload before choosing a policy.
 
@@ -39,4 +41,8 @@ Both BF16 scopes require Ampere or newer. You can combine them. Compare validati
 
 `sm.memory.empty_cache()` returns unused blocks to the driver. Run `collectgarbage("collect")` before trimming if you have dropped Lua references and want their buffers to become eligible. `sm.memory.set_limit(bytes)` caps Snowmoon's pool. Driver and library allocations can use memory outside that pool.
 
-For replaying activations during backward, see [Activation recomputation](/recomputation).
+For replaying activations during backward, see [Activation recomputation](/recomputation). To time updates or inspect kernel launches, follow [Benchmark and profile training](/performance).
+
+For lower-level execution, see [streams and events](/api/runtime/cuda-streams),
+[fixed-shape CUDA Graph replay](/api/runtime/cuda-graph), and
+[NCCL process groups](/api/runtime/distributed).

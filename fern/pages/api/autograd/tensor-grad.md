@@ -6,7 +6,8 @@ title: "Tensor.grad"
 Tensor.grad
 ```
 
-Accumulated FP32 leaf gradient for the current training loop.
+Accumulated leaf gradient for the current training loop. FP64 leaves use
+FP64 gradients. FP32, FP16, and BF16 leaves use FP32 gradients.
 
 ## Value
 

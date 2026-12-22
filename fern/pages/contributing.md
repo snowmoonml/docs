@@ -8,5 +8,6 @@ description: Find development and verification instructions for each Snowmoon re
 - **Notebook.** Use the [Notebook contribution guide](https://github.com/snowmoonml/notebook/blob/main/CONTRIBUTING.md)
   to build the browser app and test the LuaJIT kernel.
 - **Docs.** Edit the Markdown in `fern/pages/`. Use
-  `pnpm dev` for the Fern preview and `pnpm install --frozen-lockfile && pnpm build` to
-  verify the standalone site before opening a pull request.
+  `pnpm dev` for the Fern preview. Run `pnpm build` and `pnpm check:docs` to
+  verify the standalone site and its links. Run `pnpm check:engine PATH`
+  with the path to a built engine checkout to check API coverage and run Lua examples.
