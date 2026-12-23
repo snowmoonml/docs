@@ -96,6 +96,10 @@ navigation:
         title: Optimizers
         title-source: frontmatter
         collapsed: true
+      - folder: pages/api/linalg
+        title: Linear algebra and einsum
+        title-source: frontmatter
+        collapsed: true
       - folder: pages/api/autograd
         title: Autograd
         title-source: frontmatter
@@ -106,6 +110,10 @@ navigation:
         collapsed: true
       - folder: pages/api/random
         title: Random numbers
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/generation
+        title: Text generation
         title-source: frontmatter
         collapsed: true
       - folder: pages/api/checkpoint

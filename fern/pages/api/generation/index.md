@@ -1,0 +1,339 @@
+---
+title: "Text generation"
+---
+
+```lua
+sm.generation.generate(forward, input_ids, options)
+```
+
+`sm.generation.generate` runs eager autoregressive decoding over a caller-supplied
+logits callback. It supports greedy decoding, multinomial sampling, deterministic
+beam search, stochastic beam sampling, and diverse group beam search, with
+HuggingFace-style repetition/no-repeat-ngram/minimum-length logits processors,
+EOS and padding handling, custom logits processors and stopping criteria, output
+scores, and optional incremental KV-cache inputs.
+
+`input_ids` is an `int32` or `int64` tensor of shape `{batch, prompt_length}`
+containing positive one-based token IDs on any supported device. It is not
+modified. `forward` is a function called inside `sm.no_grad` as
+`forward(ids, context)`. It must return logits on the input device with dtype
+`float32` or `bfloat16` and shape `{rows, vocab}` or `{rows, time, vocab}`
+(generation uses the final time position). The vocabulary size and row count
+must stay constant across generation steps.
+
+When `use_cache = false` (the default), `ids` contains the full sequence for
+every step. When `use_cache = true` (greedy and sampling only), the first call
+receives the full prompt and later calls receive `{rows, 1}` containing only the
+newest token. The callback owns any caches and should reset them when
+`context.first` is true; use one `sm.nn.KVCache` per cached attention layer.
+Beam search, beam sampling, and group beam search require `use_cache = false`
+because cached beam reordering is not supported.
+
+| Context field | Meaning |
+| --- | --- |
+| `first` | `true` on the first generation step (the first model call). |
+| `step` | One-based generation step (`1..max_new_tokens`). |
+| `prompt_length` | Number of prompt tokens. |
+| `generated` | Tokens generated before this call (`step - 1`). |
+| `length` | Full sequence length before this call (prompt plus generated tokens). |
+| `input_length` | Length of the `ids` argument (prompt length on the first call; `1` for later cached calls; full length without cache). |
+| `rows` | Number of rows in `ids`: `batch` for greedy, `batch * num_return_sequences` for sampling, `batch * num_beams` for beam modes. Inside group beam logits processors, callbacks receive only the current group's `batch * group_size` rows and `rows` matches that local row count. |
+| `batch` | Original prompt batch size. |
+| `attention_mask` | Attention mask tensor for the callback's rows (group-local rows inside group beam logits processors; otherwise the full generation rows). |
+| `num_beams` / `num_return_sequences` | Effective beam and return counts. |
+| `num_beam_groups` | Number of beam groups (`1` unless group beam search is active). |
+| `beam_group` | One-based current group inside group beam logits processors; `1` otherwise. |
+| `device` | Device of `input_ids`. |
+
+## Options
+
+| Option | Default | Behavior |
+| --- | --- | --- |
+| `do_sample` | `false` | Use multinomial sampling when `num_beams = 1`. With `num_beams > 1` and `num_beam_groups = 1`, enables stochastic beam sampling unless `temperature = 0` or `top_k = 1` (which select deterministic beam search without consuming randomness). Diverse group beam search does not support `do_sample = true`. |
+| `num_beams` | `1` | Beam width. Values greater than `1` enable deterministic beam search, stochastic beam sampling with `do_sample = true`, or diverse group beam search with `num_beam_groups > 1`. Requires full-sequence callbacks (`use_cache = false`). |
+| `num_return_sequences` | `1` | Greedy requires `1`. Sampling repeats each batch row this many times. Beam search, beam sampling, and group beam search return this many top hypotheses per batch item and require it to be at most `num_beams`. |
+| `num_beam_groups` | `1` | Number of diverse beam groups. Must divide `num_beams` and be at most `num_beams`. Values greater than `1` enable deterministic group beam search (not sampling). |
+| `diversity_penalty` | `0` | Nonnegative finite Hamming diversity penalty for group beam search. Requires `num_beam_groups > 1`. For each group after the first, subtracts `diversity_penalty` times the frequency of tokens selected by earlier groups in the same step. |
+| `temperature` | `1` | Sampling temperature; zero or a positive finite value representable in FP32. `temperature = 0` or `top_k = 1` selects greedily without consuming randomness (deterministic beam search when `num_beams > 1`). For stochastic beam sampling, temperature warping applies to per-row log-probabilities before cumulative beam scores. |
+| `top_k` | `0` | Keep the `top_k` highest-scoring tokens before sampling; `0` disables top-k filtering. In beam sampling, filtering keeps at least `max(2, number_of_eos_ids + 1)` tokens per row. |
+| `top_p` | `1` | Keep the smallest sorted prefix whose probability reaches `top_p`; must be in `(0, 1]`. Applied after top-k and in beam sampling keeps at least `max(2, number_of_eos_ids + 1)` highest-scoring tokens per row. |
+| `source` | Unset | Required random generator or immutable key for stochastic sampling and stochastic beam sampling. Must be a `sm.random.generator` or `sm.random.key`. Greedy selection consumes no random draws. Keys are folded by generation step for ordinary sampling and by step/draw/row inside beam sampling; generators advance sequentially. |
+| `max_new_tokens` | `20` when neither length option is set | Maximum generated tokens, including any EOS token. Nonnegative integer. Takes precedence over `max_length` when both are supplied. |
+| `max_length` | Unset | Maximum total sequence length including the prompt; must be at least `prompt_length`. |
+| `min_new_tokens` | `0` | Suppress EOS until this many tokens have been generated. Cannot exceed the generated-token budget (or `max_new_tokens`). |
+| `min_length` | `0` | Suppress EOS until the full sequence reaches this total length. Cannot exceed the maximum total length. When both minimum options are set, EOS is suppressed until both are satisfied. Requires `eos_token_id` to matter. |
+| `eos_token_id` | Unset | Positive one-based token ID or dense array of positive IDs; `false` disables early stopping. A sequence finishes when it generates any EOS ID, including that ID in the output. |
+| `pad_token_id` | First EOS ID when EOS is set | Token ID appended to already-finished sampling rows and used to pad shorter beam hypotheses. Must be positive and fit in the vocabulary. Passing `false` is treated as unset, so the EOS default still applies when EOS is configured. |
+| `repetition_penalty` | `1` | Positive finite penalty. For every token already present in the prompt plus generated sequence, positive scores are divided by the penalty and negative scores are multiplied by it. |
+| `no_repeat_ngram_size` | `0` | Positive integer `n` bans any next token that would repeat an n-gram already present in the prompt plus generated sequence. `1` bans every previously seen token. |
+| `frequency_penalty` | `0` | Finite additive penalty in `[-2, 2]` (vLLM/OpenAI-style range). Subtracts `frequency_penalty * count` from each token's score, where `count` is its number of occurrences among **generated tokens only**; prompt tokens are not counted. Negative values reward repetition. |
+| `presence_penalty` | `0` | Finite additive penalty in `[-2, 2]`. Subtracts `presence_penalty` once for every token that appears among **generated tokens only**; prompt tokens are not counted. Negative values encourage reuse. |
+| `bad_words_ids` | Unset | Non-empty dense array of non-empty dense arrays of positive one-based token IDs; `false` disables. Length-one entries are banned at every step, except length-one entries equal to an `eos_token_id` (which are ignored, matching HuggingFace). Longer entries ban their final token whenever the preceding prefix matches a suffix of the full prompt plus generated sequence. Duplicate entries are deduplicated. |
+| `forced_bos_token_id` | Unset | Positive one-based token ID; `false` disables. Forces the **first generated token** by setting only that token's processed score to `0` (others `-inf`). Snowmoon applies this at generation step 1 regardless of prompt length; HuggingFace Transformers v4.30/v5 only fires when the decoder input length is 1 (encoder-decoder convention). |
+| `forced_eos_token_id` | Unset | Positive ID or non-empty dense array of positive IDs; `false` disables. On the final generated step (when the next token reaches `max_total_length`), sets only the configured token(s) score to `0` (others `-inf`). Applied after minimum-length EOS suppression and bad-word/prefix masks. If configured tokens are not in `eos_token_id`, the budget still ends at the final step. |
+| `forced_tokens` | `{}` | Dense array indexed by one-based generated step; each entry is a positive token ID or `false` (no force). Forces the token at matching steps after forced BOS/EOS. Entries beyond the token budget are ignored. Conflicts with `forced_bos_token_id` at step 1, with `forced_eos_token_id` at the final step, or between forced BOS/EOS on a one-token budget raise an error unless the forced tokens agree. |
+| `prefix_allowed_tokens_fn` | Unset | Function `(batch_id, input_ids, context) -> allowed` or `false` to disable. Called per row with one-based **original prompt batch ID** (`1..batch`, even for repeated sampling, beam, beam-sampling, and group-beam rows), a contiguous 1-D tensor containing the full prompt plus generated sequence so far on the input device, and the context table. `context.beam_group` and `context.num_beam_groups` identify group-beam passes. `allowed` must be a non-empty dense array of positive token IDs within the vocabulary; an empty result raises an error. All other tokens are masked to `-inf`. |
+| `force_words_ids` | Unset | Non-empty dense array of lexical constraints; `false` disables. Each entry is either a phrasal constraint (non-empty dense array of positive token IDs that must occur contiguously in the full prompt plus generated sequence) or a disjunctive constraint (non-empty dense array of such phrases, at least one of which must occur; duplicate alternatives and complete subsets of another alternative are rejected). Enables constrained deterministic beam search and requires `num_beams > 1`, `do_sample = false`, `num_beam_groups = 1`, `num_return_sequences <= num_beams`, and `use_cache = false`. |
+| `early_stopping` | `false` | Beam finalization rule for beam search, beam sampling, and group beam search: `true` stops once `num_beams` complete hypotheses exist; `false` uses the length-normalized heuristic; `"never"` keeps searching while a better hypothesis is theoretically possible up to the maximum length. |
+| `length_penalty` | `1` | Finite exponent used by beam/beam-sampling/group-beam hypothesis scores: cumulative log probability divided by `sequence_length ^ length_penalty`. The sequence length counts prompt tokens and tokens before a terminating EOS. Positive values favor longer sequences; negative values favor shorter ones. |
+| `logits_processor` | Unset | Function or dense array of functions `(input_ids, logits, context) -> logits`, called after the built-in processors and before token selection/warping. `input_ids` is the full sequence tensor. For beam search, beam sampling, and group beam search, `logits` and the returned tensor are processed log-probabilities; otherwise they are processed logits. The result must preserve `{rows, vocab}` shape, device, and a `float32`/`bfloat16` dtype. In group beam search the processors run once per group per step with group-local `input_ids` and logits (`batch * (num_beams / num_beam_groups)` rows) and `context.beam_group`. |
+| `stopping_criteria` | Unset | Function or dense array of functions `(input_ids, context) -> boolean`, called after each appended token; any `true` stops generation globally. `input_ids` is the updated full sequence and `context` uses the post-step values (`generated = step`, `length = prompt_length + step`). |
+| `output_scores` | `false` | Include `result.scores`, one `float32` tensor per generated step on the input device. Greedy scores are processed logits; sampling scores are processed logits before `sm.sample_token` temperature/top-k/top-p filtering; beam search scores are processed log-probabilities; beam sampling scores are warped processed log-probabilities after built-ins/custom processors and before cumulative beam scores; group beam scores are per-row processed log-probabilities after automatic diversity and built-ins/custom processors. Shape is `{rows, vocab}` with `rows` equal to `batch` for greedy, `batch * num_return_sequences` for sampling, and `batch * num_beams` for beam modes. |
+| `use_cache` | `false` | Pass only the newest token after the prompt so a callback can reuse KV caches. Supported for greedy and sampling; beam search, beam sampling, group beam search, and constrained beam search always pass full sequences. |
+| `attention_mask` | Unset | Optional `{batch, prompt_length}` `float32` or `bool` tensor on the input device. Snowmoon convention: zero marks a valid position and nonzero blocks it. Generation does not interpret the mask; it repeats/reorders rows with the model batch and appends zero (valid) columns for generated tokens, exposing the full mask in `context.attention_mask` (or group-local rows in group beam logits processors). |
+
+## Beam sampling
+
+Stochastic beam sampling runs when `do_sample = true`, `num_beams > 1`, and
+`num_beam_groups = 1`, provided `temperature > 0` and `top_k ~= 1`. It requires
+a random `source` and `num_return_sequences <= num_beams`. At each step it
+computes log-probabilities, applies built-in and custom processors, then applies
+the sampling warpers per row (`temperature`, `top_k`, `top_p`, keeping at least
+`max(2, number_of_eos_ids + 1)` tokens for top-k/top-p filtering). It adds the
+running beam scores and samples `2 * num_beams` distinct beam-vocabulary
+candidates per batch item without replacement from the flattened distribution.
+Candidates are sorted by descending combined score (ties by lower flat index),
+and the usual beam rules apply: EOS candidates among the top `num_beams` are
+recorded as complete hypotheses, and the top `num_beams` non-EOS candidates
+continue; `early_stopping`, `length_penalty`, and output padding follow beam
+search. If filtering leaves fewer positive-probability candidates than required,
+remaining slots are filled deterministically by flat index (their scores are
+effectively `-1e9` and are normally not retained).
+
+This is a Snowmoon-defined combination of HuggingFace-style building blocks:
+per-row sampling warpers and sampled continuation selection without replacement
+follow modern Transformers beam sampling, while Snowmoon keeps its single-search
+top-hypothesis beam scorer, full-sequence length normalization, and EOS output
+layout. HuggingFace Transformers v4.30's `beam_sample` instead runs independent
+repeated searches for `num_return_sequences` and starts all beams with score
+zero; Transformers v5 tracks finished beams separately and normalizes by
+generated length. Deterministic beam search remains the `do_sample = false`
+mode.
+
+## Diverse group beam search
+
+When `num_beam_groups > 1` (and `do_sample = false`), `num_beams` is divided into
+groups of `group_size = num_beams / num_beam_groups`. Only the first beam in each
+group starts active. Each step runs the model once for all beams, then processes
+groups in order: the group's log-probabilities are adjusted by the automatic
+Hamming diversity penalty against tokens selected by earlier groups in the same
+step, passed through the built-in processors and group-local custom logits
+processors, and reduced to `2 * group_size` candidates. Complete hypotheses
+share the batch's beam-hypothesis pool (capacity `num_beams`); the top
+`group_size` non-EOS candidates refill the group. This mirrors HuggingFace
+Transformers v4.30 group beam search / `HammingDiversityLogitsProcessor` with
+one-step Hamming penalty (`diversity_penalty`), rather than Fairseq's cumulative
+or discounted group diversity. Group search cannot be combined with sampling,
+beam caching, or `diversity_penalty > 0` with a single group.
+
+## Constraints, forced tokens, and prefix masking
+
+Built-in score processors run in this order (group beam search prepends its
+automatic Hamming diversity penalty):
+
+1. `repetition_penalty` over the full prompt plus generated sequence
+   (sign-dependent multiplicative penalty).
+2. `frequency_penalty` then `presence_penalty` over generated tokens only
+   (additive penalties; prompt tokens are excluded).
+3. `no_repeat_ngram_size` over the full prompt plus generated sequence.
+4. `bad_words_ids` (static single-token bans and conditional suffix-prefix bans).
+5. `min_length` / `min_new_tokens` EOS suppression.
+6. `prefix_allowed_tokens_fn` masking.
+7. `forced_bos_token_id`, then `forced_eos_token_id`, then `forced_tokens` at the
+   matching step.
+8. Custom `logits_processor` callbacks.
+
+Forced-token processors replace the row's processed score distribution with `0`
+on the forced token(s) and `-inf` elsewhere, so they run after and override
+bad-word, minimum-length, and prefix masks at their step; custom processors run
+after forced processors and can override them again. Conflicts between the
+forced options themselves are validated before generation as described in the
+options table. A padding/constraint combination that masks every finite token
+(for example banning every token with `bad_words_ids`, or a prefix callback whose
+allowed tokens are all already masked) fails with a finite-maximum error unless a
+later forced-token processor restores a token. Single-token EOS entries in
+`bad_words_ids` are ignored, while longer sequences may still ban an EOS token as
+their final token. Optional prefix callbacks receive a tensor copy/view of the
+current full sequence rather than a Lua array.
+
+## Constrained beam search
+
+`force_words_ids` runs deterministic beam search with lexical-constraint state
+machines modeled on HuggingFace Transformers v4.30: each beam tracks completed
+constraints and in-progress prefix progress, candidate beams are ranked by a
+constraint-progress bank and score with round-robin bank allocation, and
+constraint-advancing tokens are injected as additional candidates. Constraints
+are matched against the entire prompt-plus-generated token sequence, so a
+constraint already present in the prompt is immediately satisfied. EOS
+hypotheses are accepted only when all configured constraints are complete.
+
+When fewer than `num_return_sequences` complete hypotheses satisfy all
+constraints by the end of the budget, Snowmoon fills the remaining slots with the
+highest-scoring unsatisfied beams (matching the fallback behavior of the
+HuggingFace constrained scorer) rather than failing. Constrained beam
+`output_scores` follow Snowmoon's standard beam convention (processed
+log-probabilities before cumulative beam scores); HuggingFace v4.30 constrained
+beam stores combined beam scores there. `force_words_ids` is deterministic only
+and cannot be combined with sampling, beam sampling, group beam search, or
+`use_cache = true`. Arbitrary user-defined constraint state machines, regex/JSON
+schema/FSM grammar constraints (Outlines/llguidance/vLLM-style structured
+outputs), and prefix-allowed callbacks integrated with constrained beam bank
+advancement beyond the standard processor order are not bundled.
+
+## Results and stopping
+
+`generate` returns a table:
+
+- `sequences`: an `int32`/`int64` tensor on the input device, matching
+  `input_ids` dtype, with shape `{output_rows, total_length}`. `output_rows` is
+  `batch` for greedy, `batch * num_return_sequences` for sampling, and
+  `batch * num_return_sequences` for beam search, beam sampling, and group beam
+  search. Rows are ordered by original batch item, then return sequence. Finished
+  sampling rows receive `pad_token_id` until all rows finish or generation stops.
+  Beam modes return the top length-normalized hypotheses per batch item, pad
+  shorter hypotheses with `pad_token_id`, and insert the first EOS token where a
+  shorter hypothesis ends. Output stops as soon as all rows/beam batches finish,
+  a stopping criterion returns true, or the token budget is exhausted.
+- `scores`: present only when `output_scores = true`; a dense Lua array of
+  per-step `float32` tensors with shape `{rows, vocab}` as described in the
+  option table.
+- `sequences_scores`: beam search, beam sampling, group beam search, and constrained beam search only; a
+  `float32` tensor of shape `{output_rows}` containing the length-penalized
+  scores used to select each returned hypothesis.
+
+See **Constraints, forced tokens, and prefix masking** above for the complete
+processor order. Group beam search additionally applies the automatic Hamming
+diversity penalty before all built-in processors for groups after the first.
+Sampling uses `sm.sample_token` semantics (greedy when `temperature = 0` or
+`top_k = 1`; ties favor lower token IDs). Beam sampling uses the warper semantics
+described above. Logits and processed scores must have a finite maximum in every
+row and cannot contain NaN; an all-masked row raises an error containing
+`finite maximum`.
+
+## Examples
+
+```lua
+local sm = require("snowmoon")
+
+local next_tokens = { 2, 3, 1, 2 }
+local function forward(ids, context)
+    local shape = ids:shape()
+    local target = next_tokens[context.step]
+    local values = {}
+    for row = 1, shape[1] do
+        for token = 1, 3 do
+            values[(row - 1) * 3 + token] = token == target and 5 or 0
+        end
+    end
+    return sm.tensor(values, { shape[1], 3 }, { dtype = "float32" })
+end
+
+local prompt = sm.indices({ 1 }, { 1, 1 }, { dtype = "int64" })
+local output = sm.generation.generate(forward, prompt, { max_new_tokens = 4 })
+local row = output.sequences:to_table()[1]
+local text = {}
+for index = 1, #row do text[index] = tostring(tonumber(row[index])) end
+print(table.concat(text, " ")) -- 1 2 3 1 2
+```
+
+```text
+1 2 3 1 2
+```
+
+Sampling requires an explicit random source:
+
+```lua
+local rng = sm.random.generator(1337)
+local samples = sm.generation.generate(forward, prompt, {
+    max_new_tokens = 8,
+    do_sample = true,
+    source = rng,
+    temperature = 0.8,
+    top_k = 3,
+    top_p = 0.9,
+    num_return_sequences = 2,
+})
+```
+
+With a causal attention model and `sm.nn.KVCache`, keep the cache beside the
+callback and reset it on `context.first`:
+
+```lua
+local caches
+local function cached_forward(ids, context)
+    if context.first then
+        caches = {
+            sm.nn.KVCache({
+                batch = context.rows, heads = 2, key_depth = 4, capacity = 64,
+                device = context.device,
+            }),
+        }
+    end
+    -- Replace with your model call using the current token chunk and caches.
+    local hidden = model(ids, caches[1])
+    return head(hidden)
+end
+local output = sm.generation.generate(cached_forward, prompt, {
+    max_new_tokens = 32, use_cache = true, eos_token_id = 2, pad_token_id = 1,
+})
+```
+
+Beam search returns the best length-normalized hypotheses and includes their
+scores. The callback receives full beam-expanded sequences on every step:
+
+```lua
+local beam = sm.generation.generate(forward, prompt, {
+    max_new_tokens = 4,
+    num_beams = 3,
+    num_return_sequences = 2,
+    length_penalty = 1.0,
+    early_stopping = false,
+    output_scores = true,
+})
+```
+
+Stochastic beam sampling uses the same full-sequence beam callback and adds a
+random source and optional sampling warpers:
+
+```lua
+local beam_samples = sm.generation.generate(forward, prompt, {
+    max_new_tokens = 4,
+    num_beams = 3,
+    num_return_sequences = 2,
+    do_sample = true,
+    source = sm.random.generator(1337),
+    temperature = 0.8,
+    top_k = 4,
+    top_p = 0.95,
+})
+```
+
+Diverse group beam search divides the beams into groups and penalizes sharing
+the same next token with earlier groups at a step:
+
+```lua
+local diverse = sm.generation.generate(forward, prompt, {
+    max_new_tokens = 4,
+    num_beams = 4,
+    num_beam_groups = 2,
+    diversity_penalty = 1.5,
+    num_return_sequences = 2,
+})
+```
+
+## Scope
+
+Generation is eager Lua host orchestration and is unavailable inside `sm.jit`
+captures or replay. The callback is responsible for model execution, any KV
+cache lifecycle, and encoder-decoder memory (capture encoder outputs in a
+closure and call the decoder over decoder prefix tokens). Beam search, beam
+sampling, group beam search, and constrained beam search use full-sequence
+scoring without cached beam reordering, and group/constrained beam search are
+deterministic only. Arbitrary grammar/structured-output constraints
+(JSON-schema/regex/FSM backends such as llguidance, Outlines, or vLLM), custom
+constraint state machines, contrastive search, assisted/speculative generation,
+beam-index output, automatic tokenizer wrappers, and multi-GPU synchronized
+generation are not bundled. Generation uses tensor operations such as
+concatenation, gather/scatter, sort/top-k, cumsum, and categorical sampling, so
+backend support follows those operators; CPU and CUDA are covered by the engine
+test suite.

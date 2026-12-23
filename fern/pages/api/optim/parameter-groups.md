@@ -2,7 +2,7 @@
 title: Parameter groups
 ---
 
-Use parameter groups when one optimizer should use different settings for different tensors. SGD, AdamW, RMSprop, and Adagrad take a dense array of group tables. Each group needs a `params` array. Other fields override the optimizer's defaults for that group.
+Use parameter groups when one optimizer should use different settings for different tensors. SGD, Adam, AdamW, Adamax, NAdam, Adadelta, Adafactor, Shampoo, RMSprop, and Adagrad take a dense array of group tables. Each group needs a `params` array. Other fields override the optimizer's defaults for that group. LBFGS accepts only a single flat parameter array and rejects parameter groups.
 
 ```lua
 local optimizer = sm.optim.AdamW({

@@ -2,9 +2,17 @@
 title: "Optimizers"
 ---
 
+- [`sm.optim.Adam`](/api/optim/adam)
 - [`sm.optim.AdamW`](/api/optim/adamw)
+- [`sm.optim.Adamax`](/api/optim/adamax)
+- [`sm.optim.NAdam`](/api/optim/nadam)
+- [`sm.optim.Adadelta`](/api/optim/adadelta)
+- [`sm.optim.Adafactor`](/api/optim/adafactor)
+- [`sm.optim.Shampoo`](/api/optim/shampoo)
+- [`sm.optim.Muon`](/api/optim/muon)
 - [`sm.optim.Adagrad`](/api/optim/adagrad)
 - [`sm.optim.RMSprop`](/api/optim/rmsprop)
+- [`sm.optim.LBFGS`](/api/optim/lbfgs)
 - [Gradient clipping](/api/optim/gradient-clipping)
 - [`Optimizer:load_state_dict`](/api/optim/load-state-dict)
 - [Parameter groups](/api/optim/parameter-groups)

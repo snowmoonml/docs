@@ -15,4 +15,4 @@ Elementwise equality.
 
 ## Returns
 
-An FP32 tensor of 0 and 1 values. Comparison outputs carry no gradient to their inputs.
+A floating mask tensor of 0 and 1 values (same floating dtype as the operands, or float64/float32 after integer/boolean conversion). Comparison outputs carry no gradient to their inputs.

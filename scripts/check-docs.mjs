@@ -122,6 +122,8 @@ function checkEngine(engine) {
       'api/autograd/transforms.md', 'api/tensor/selection.md',
       'api/tensor/sum.md', 'api/tensor/max.md', 'api/tensor/reshape.md',
       'api/tensor/scatter-add.md', 'api/tensor/take-along-axis.md',
+      'api/generation/index.md', 'api/nn/transformer-wrapper.md', 'api/optim/adafactor.md',
+      'api/optim/shampoo.md', 'api/metrics/confusion-matrix.md', 'api/metrics/ranking.md',
       'api/nn/cross-entropy.md', 'api/nn/attention.md', 'api/nn/scaled-dot-product-attention.md',
       'api/nn/binary-cross-entropy-with-logits.md',
       'api/nn/rope.md', 'api/nn/rope-tables.md',

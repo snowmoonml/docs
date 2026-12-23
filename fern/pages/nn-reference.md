@@ -40,6 +40,9 @@ print(shape[1], shape[2]) -- 2  2
 | `nn.Embedding(classes, width, seed, device, options)` | Appends a feature axis of size `width` to the index shape. IDs range from `1` to `classes`. Set `options.padding_index = 0` to make zero an allowed padding ID with a zero output. |
 | `nn.Conv1d(in_channels, out_channels, width, options)` | Channels-last input `{B, time, in_channels}` and output `{B, output_time, out_channels}`. |
 | `nn.Conv2d(in_channels, out_channels, kernel, options)` | Channels-last input `{B, height, width, in_channels}` and output `{B, output_height, output_width, out_channels}`. |
+| `nn.LSTM` / `nn.GRU` | Batch-first `{B, T, input_features}` sequence; supports `num_layers`, `bidirectional`, and inter-layer `dropout`. |
+| `nn.TransformerEncoderLayer` / `nn.TransformerEncoder` | Batch-first Transformer encoder block or cloned stack with masks, padding masks, pre/post norm, and optional output norm. |
+| `nn.TransformerDecoderLayer` / `nn.TransformerDecoder` | Causal decoder block or cloned stack with self-attention, cross-attention, masks, and optional output norm. |
 
 For an end-to-end example, see [Build a model from layers](/models). For
 spatial options, see the [convolution guide](https://github.com/snowmoonml/snowmoonml/blob/main/docs/guide.md#two-dimensional-convolution).
@@ -56,7 +59,12 @@ device. Each target is a class ID in `1..classes`. Create targets with
 | Constructor | Settings and defaults |
 | --- | --- |
 | `sm.optim.SGD(parameters, options)` | `lr = 0.01` |
-| `sm.optim.AdamW(parameters, options)` | `lr = 0.001`, `beta1 = 0.9`, `beta2 = 0.999`, `eps = 1e-8`, `weight_decay = 0.01` |
+| `sm.optim.Adam(parameters, options)` | `lr = 0.001`, `beta1 = 0.9`, `beta2 = 0.999`, `eps = 1e-8`, coupled `weight_decay = 0` |
+| `sm.optim.AdamW(parameters, options)` | `lr = 0.001`, `beta1 = 0.9`, `beta2 = 0.999`, `eps = 1e-8`, decoupled `weight_decay = 0.01` |
+| `sm.optim.Adamax(parameters, options)` | `lr = 0.002`, `beta1 = 0.9`, `beta2 = 0.999`, `eps = 1e-8`, `weight_decay = 0` |
+| `sm.optim.NAdam(parameters, options)` | `lr = 0.002`, `beta1 = 0.9`, `beta2 = 0.999`, `eps = 1e-8`, `momentum_decay = 0.004` |
+| `sm.optim.Adadelta(parameters, options)` | `lr = 1.0`, `rho = 0.9`, `eps = 1e-6`, `weight_decay = 0` |
+| `sm.optim.LBFGS(parameters, options)` | `lr = 1`, `max_iter = 20`, `history_size = 100`, optional `line_search_fn = "strong_wolfe"`; `step(closure)` |
 
 | Method | Behavior |
 | --- | --- |

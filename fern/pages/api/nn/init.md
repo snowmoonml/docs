@@ -14,6 +14,12 @@ sm.nn.init.kaiming_normal(shape, options)
 sm.nn.init.kaiming_normal_(tensor, options)
 sm.nn.init.orthogonal(shape, options)
 sm.nn.init.orthogonal_(tensor, options)
+sm.nn.init.uniform_(tensor, options)
+sm.nn.init.normal_(tensor, options)
+sm.nn.init.constant_(tensor, value)
+sm.nn.init.zeros_(tensor)
+sm.nn.init.ones_(tensor)
+sm.nn.init.trunc_normal_(tensor, options)
 ```
 
 ```lua
@@ -38,11 +44,22 @@ Each function has an in-place variant such as
 `no_grad`, returns the same tensor, and preserves its device, dtype, and
 gradient setting. It increments the storage version.
 
+Additional in-place initializers mirror PyTorch and HuggingFace model setup:
+`uniform_(tensor, { low = 0, high = 1, ... })`,
+`normal_(tensor, { mean = 0, std = 1, ... })`,
+`constant_(tensor, value)`, `zeros_(tensor)`, `ones_(tensor)`, and
+`trunc_normal_(tensor, { mean = 0, std = 1, a = -2, b = 2, ... })`.
+`trunc_normal_` uses rejection sampling with a bounded retry count (1000)
+and replaces only out-of-range draws, so keyed sources derive subkeys per
+attempt. All require floating input tensors and validate writable storage
+and version checks.
+
 ## Common options
 
 - `seed` produces a repeatable draw. Alternatively pass an immutable key
-  or a mutable generator as `source`. The generator position advances
-  when used to draw values. Save its state for exact restart.
+  or a mutable generator as `source` (or via the `generator` alias accepted
+  by the random initializers). The generator position advances when used to
+  draw values. Save its state for exact restart.
 - `gain` defaults to 1 for Xavier and orthogonal, and to the square root of
   2 for Kaiming. `init.calculate_gain(nonlinearity, negative_slope)`
   computes a gain for `linear`, `sigmoid`, `tanh`, `relu`, `leaky_relu`, or

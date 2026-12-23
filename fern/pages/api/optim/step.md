@@ -6,7 +6,7 @@ title: "Optimizer:step"
 Optimizer:step(learning_rate)
 ```
 
-Updates parameters whose `.grad` fields contain a gradient.
+Updates parameters whose `.grad` fields contain a gradient. `sm.optim.LBFGS` instead uses `optimizer:step(closure)`; see [LBFGS](/api/optim/lbfgs).
 
 ## Parameters
 
