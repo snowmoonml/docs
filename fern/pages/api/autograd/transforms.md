@@ -20,13 +20,34 @@ evaluation. Give matching lists of inputs and tangent tensors. Active
 tangents match the primal's shape, device, and floating dtype. Use `false`
 for fixed inputs. Multiple tensor results return two lists in return order.
 Unsupported forward derivative rules raise when an active tangent reaches
-them.
+them. Forward rules cover linear unfold/fold paths used by 1D/3D convolutions
+and transposed convolutions, average 2D/3D/adaptive pooling, and total-axis
+`mean`/`sum`/`var`/`std` reductions with `keepdim`; max-pooling `jvp` is
+explicitly rejected as non-linear. Higher-order reverse mode and mixed
+forward-over-reverse Hessian-vector products are supported through `var`/`std`
+backward rules (including axes, keepdim, and correction/zero-variance cases)
+through `embedding_lookup` / its differentiable transpose adjoint (including
+zero-padding index 0), through overwrite `scatter` via a differentiable
+zeroed-input/scatter-adjoint rule. Explicit `sm.remat` regions also support
+nested reverse-mode derivatives by transparently falling back to the ordinary
+differentiable graph during higher-order differentiation (rematerialization is
+a memory optimization; forward-mode `jvp` through `remat` remains unsupported).
 
 `vmap` returns a callable that lowers supported operations over a batch.
 Use `in_axes` and `out_axes` to select one-based mapped axes, with axis 1
 as the default. An input entry of `false` shares the input across examples.
 If all inputs are shared, set `axis_size`. A result with `out_axes = false`
 must be independent of mapped inputs. Mapped inputs must share a batch length.
+
+Automatic batching covers elementwise/reduction/view/indexing primitives,
+C2 movement/indexing composites (`roll`, `flip`, `tril`/`triu`, `repeat_interleave`,
+`index_select`, `searchsorted`, `one_hot`), and spatial primitives used by
+`Conv1d`/`Conv2d`/`Conv3d`, transposed convolutions, and 2D/3D pooling:
+the mapped batch axis is flattened with each primitive's native batch axis
+inside the batching rule, preserving per-example results, gradients, JIT
+composition, and `out_axes` behavior. Eager-only dynamic-shape ops such as
+`masked_select` and `bincount` reject `vmap` with explicit errors; mapping
+`depthwise2d` weights is likewise unsupported.
 
 ```lua
 local sm = require("snowmoon")

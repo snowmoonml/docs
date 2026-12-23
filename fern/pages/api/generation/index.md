@@ -19,16 +19,24 @@ containing positive one-based token IDs on any supported device. It is not
 modified. `forward` is a function called inside `sm.no_grad` as
 `forward(ids, context)`. It must return logits on the input device with dtype
 `float32` or `bfloat16` and shape `{rows, vocab}` or `{rows, time, vocab}`
-(generation uses the final time position). The vocabulary size and row count
-must stay constant across generation steps.
+(ordinary generation uses the final time position; speculative target forwards
+must return the full input time dimension). A forward may instead return a
+table `{ logits = ..., cache = ... }` when returning/cropping/reordering a cache
+is needed. The vocabulary size and row count must stay constant across
+generation steps.
 
 When `use_cache = false` (the default), `ids` contains the full sequence for
-every step. When `use_cache = true` (greedy and sampling only), the first call
-receives the full prompt and later calls receive `{rows, 1}` containing only the
-newest token. The callback owns any caches and should reset them when
+every step. When `use_cache = true`, the first call receives the full prompt
+and later calls receive only the newest token: `{rows, 1}` for greedy,
+sampling, and beam modes, or a single-token+multi-token block for speculative
+target verification. The callback owns any caches and should reset them when
 `context.first` is true; use one `sm.nn.KVCache` per cached attention layer.
-Beam search, beam sampling, and group beam search require `use_cache = false`
-because cached beam reordering is not supported.
+Beam search, beam sampling, diverse group beam search, and constrained beam
+search require a `{ logits, cache }` hook with a cache supporting
+`reorder(sources)`; after each step Snowmoon reorders cache rows to the
+selected source beams. Greedy/sampling forwards may return a plain logits
+tensor or a cache table; speculative decoding uses `{ logits, cache }` with
+`truncate(length)` for target rollback and optional assistant cache tables.
 
 | Context field | Meaning |
 | --- | --- |
@@ -52,7 +60,7 @@ because cached beam reordering is not supported.
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `do_sample` | `false` | Use multinomial sampling when `num_beams = 1`. With `num_beams > 1` and `num_beam_groups = 1`, enables stochastic beam sampling unless `temperature = 0` or `top_k = 1` (which select deterministic beam search without consuming randomness). Diverse group beam search does not support `do_sample = true`. |
-| `num_beams` | `1` | Beam width. Values greater than `1` enable deterministic beam search, stochastic beam sampling with `do_sample = true`, or diverse group beam search with `num_beam_groups > 1`. Requires full-sequence callbacks (`use_cache = false`). |
+| `num_beams` | `1` | Beam width. Values greater than `1` enable deterministic beam search, stochastic beam sampling with `do_sample = true`, or diverse group beam search with `num_beam_groups > 1`. Supports `use_cache` with a reorderable `{ logits, cache }` hook. |
 | `num_return_sequences` | `1` | Greedy requires `1`. Sampling repeats each batch row this many times. Beam search, beam sampling, and group beam search return this many top hypotheses per batch item and require it to be at most `num_beams`. |
 | `num_beam_groups` | `1` | Number of diverse beam groups. Must divide `num_beams` and be at most `num_beams`. Values greater than `1` enable deterministic group beam search (not sampling). |
 | `diversity_penalty` | `0` | Nonnegative finite Hamming diversity penalty for group beam search. Requires `num_beam_groups > 1`. For each group after the first, subtracts `diversity_penalty` times the frequency of tokens selected by earlier groups in the same step. |
@@ -75,15 +83,18 @@ because cached beam reordering is not supported.
 | `forced_eos_token_id` | Unset | Positive ID or non-empty dense array of positive IDs; `false` disables. On the final generated step (when the next token reaches `max_total_length`), sets only the configured token(s) score to `0` (others `-inf`). Applied after minimum-length EOS suppression and bad-word/prefix masks. If configured tokens are not in `eos_token_id`, the budget still ends at the final step. |
 | `forced_tokens` | `{}` | Dense array indexed by one-based generated step; each entry is a positive token ID or `false` (no force). Forces the token at matching steps after forced BOS/EOS. Entries beyond the token budget are ignored. Conflicts with `forced_bos_token_id` at step 1, with `forced_eos_token_id` at the final step, or between forced BOS/EOS on a one-token budget raise an error unless the forced tokens agree. |
 | `prefix_allowed_tokens_fn` | Unset | Function `(batch_id, input_ids, context) -> allowed` or `false` to disable. Called per row with one-based **original prompt batch ID** (`1..batch`, even for repeated sampling, beam, beam-sampling, and group-beam rows), a contiguous 1-D tensor containing the full prompt plus generated sequence so far on the input device, and the context table. `context.beam_group` and `context.num_beam_groups` identify group-beam passes. `allowed` must be a non-empty dense array of positive token IDs within the vocabulary; an empty result raises an error. All other tokens are masked to `-inf`. |
-| `force_words_ids` | Unset | Non-empty dense array of lexical constraints; `false` disables. Each entry is either a phrasal constraint (non-empty dense array of positive token IDs that must occur contiguously in the full prompt plus generated sequence) or a disjunctive constraint (non-empty dense array of such phrases, at least one of which must occur; duplicate alternatives and complete subsets of another alternative are rejected). Enables constrained deterministic beam search and requires `num_beams > 1`, `do_sample = false`, `num_beam_groups = 1`, `num_return_sequences <= num_beams`, and `use_cache = false`. |
+| `force_words_ids` | Unset | Non-empty dense array of lexical constraints; `false` disables. Each entry is either a phrasal constraint (non-empty dense array of positive token IDs that must occur contiguously in the full prompt plus generated sequence) or a disjunctive constraint (non-empty dense array of such phrases, at least one of which must occur; duplicate alternatives and complete subsets of another alternative are rejected). Enables constrained deterministic beam search and requires `num_beams > 1`, `do_sample = false`, `num_beam_groups = 1`, and `num_return_sequences <= num_beams`. |
 | `early_stopping` | `false` | Beam finalization rule for beam search, beam sampling, and group beam search: `true` stops once `num_beams` complete hypotheses exist; `false` uses the length-normalized heuristic; `"never"` keeps searching while a better hypothesis is theoretically possible up to the maximum length. |
 | `length_penalty` | `1` | Finite exponent used by beam/beam-sampling/group-beam hypothesis scores: cumulative log probability divided by `sequence_length ^ length_penalty`. The sequence length counts prompt tokens and tokens before a terminating EOS. Positive values favor longer sequences; negative values favor shorter ones. |
 | `logits_processor` | Unset | Function or dense array of functions `(input_ids, logits, context) -> logits`, called after the built-in processors and before token selection/warping. `input_ids` is the full sequence tensor. For beam search, beam sampling, and group beam search, `logits` and the returned tensor are processed log-probabilities; otherwise they are processed logits. The result must preserve `{rows, vocab}` shape, device, and a `float32`/`bfloat16` dtype. In group beam search the processors run once per group per step with group-local `input_ids` and logits (`batch * (num_beams / num_beam_groups)` rows) and `context.beam_group`. |
 | `stopping_criteria` | Unset | Function or dense array of functions `(input_ids, context) -> boolean`, called after each appended token; any `true` stops generation globally. `input_ids` is the updated full sequence and `context` uses the post-step values (`generated = step`, `length = prompt_length + step`). |
 | `row_stopping_criteria` | Unset | Function or dense array of functions `(input_ids, context) -> dense array of booleans` with one entry per output row, for greedy/sampling only (`num_beams = 1`). Called after each appended token when global `stopping_criteria` did not stop; `true` marks that row finished, so later steps append `pad_token_id` for it while remaining rows continue. Callbacks are OR-aggregated, returns are strictly validated, and all rows finished ends generation (no EOS required). Rejected with beam modes. |
+| `output_beam_indices` | `false` | Include `result.beam_indices`, an `int64` tensor with the same shape as `result.sequences`; requires `num_beams > 1`. Prompt/padding/synthetic-EOS positions are `0`; generated positions are one-based source beam row IDs (`1..batch * num_beams`). See **Beam indices** below. |
+| `assistant_model` | Unset | Optional draft-model forward function for greedy assisted/speculative decoding (batch size 1; see **Speculative decoding** below). |
+| `num_assistant_tokens` | `5` | Positive integer draft block size for `assistant_model`; capped by the remaining token budget. Requires `assistant_model`. |
 | `streamer` | Unset | Optional table with `put = function(value, context)` and optional `["end"] = function(context)` (use bracket syntax because `end` is a Lua keyword), or `false` to disable. `put` receives the original prompt tensor before generation (shape `{batch, prompt_length}`, `context.prompt = true`, `context.step = 0`) and then the appended token column `{rows, 1}` after every generated step (including pad tokens for finished rows; post-step context). `end` runs once after generation (including a zero-token budget). Rejected when `num_beams > 1`, including constrained/beam-sampling/group-beam modes. |
 | `output_scores` | `false` | Include `result.scores`, one `float32` tensor per generated step on the input device. Greedy scores are processed logits; sampling scores are processed logits before `sm.sample_token` temperature/top-k/top-p filtering; beam search scores are processed log-probabilities; beam sampling scores are warped processed log-probabilities after built-ins/custom processors and before cumulative beam scores; group beam scores are per-row processed log-probabilities after automatic diversity and built-ins/custom processors. Shape is `{rows, vocab}` with `rows` equal to `batch` for greedy, `batch * num_return_sequences` for sampling, and `batch * num_beams` for beam modes. |
-| `use_cache` | `false` | Pass only the newest token after the prompt so a callback can reuse KV caches. Supported for greedy and sampling; beam search, beam sampling, group beam search, and constrained beam search always pass full sequences. |
+| `use_cache` | `false` | Pass only the newest token after the prompt so a callback can reuse KV caches. Supported for greedy, sampling, beam search, beam sampling, group beam search, and constrained beam search; beam modes require `{ logits, cache }` with `reorder(sources)` and reorder rows to selected source beams after each step. |
 | `attention_mask` | Unset | Optional `{batch, prompt_length}` `float32` or `bool` tensor on the input device. Snowmoon convention: zero marks a valid position and nonzero blocks it. Generation does not interpret the mask; it repeats/reorders rows with the model batch and appends zero (valid) columns for generated tokens, exposing the full mask in `context.attention_mask` (or group-local rows in group beam logits processors). |
 
 ## Per-row stopping criteria
@@ -112,6 +123,90 @@ vLLM exposes per-request stop strings/token IDs in asynchronous outputs rather
 than a per-row Lua callback. Snowmoon's `row_stopping_criteria` is therefore a
 documented synchronous extension on top of its existing global
 `stopping_criteria`, with the same strict validation and eager semantics.
+
+## Beam indices
+
+Setting `output_beam_indices = true` with a beam mode (`num_beams > 1`)
+attaches `result.beam_indices`, an `int64` tensor on the input device with
+the same `{rows, sequence_length}` shape as `result.sequences`. Prompt columns
+and padding/synthetic-EOS columns contain `0`; each generated token column
+contains the one-based global source beam row (`1..batch * num_beams`) from
+which that token step was selected. For beam search, beam sampling, diverse
+group beam search, and constrained beam search, active beam histories follow
+the selected source rows through gather/reordering steps; completed EOS
+hypotheses retain the parent source index for their EOS transition, and a
+budget-zero result has shape `{returned_rows, 0}`. `beam_indices` is omitted
+when the option is false. Multiprompt batches use global row IDs across the
+batch (`batch_index * num_beams + beam_index` in one-based arithmetic), not
+per-batch-local indices.
+
+HuggingFace Transformers documents `beam_indices` as shape
+`(batch * num_return_sequences, sequence_length)` with zero-based global beam
+row IDs and `-1` padding during beam finalization. Snowmoon keeps one-based
+row IDs (engine convention), uses `0` for prompt/padding/synthetic-EOS
+positions, produces all returned rows at uniform sequence width, and supports
+beam sampling/diverse groups/constrained beams with the same history
+convention. Fixture
+`tests/fixtures/generation_beam_indices.lua` is an independent Python reference
+implementing Snowmoon determinism, EOS finalization, padding, and history
+reordering for standard beam search; generation tests also check beam
+sampling, group, constrained, budget-zero, and validation invariants on CPU and
+CUDA. Cached beam reordering is supported through the `{ logits, cache }`
+`reorder(sources)` hook and `sm.nn.KVCache:reorder`; cached standard/group/beam
+sampling/constrained beam tests compare sequences and logits with uncached beam
+runs.
+
+## Speculative decoding
+
+Setting `assistant_model` to a forward function activates greedy assisted
+decoding following the candidate/verify loop of HuggingFace Transformers
+v4.30.2 `_assisted_decoding`. Each iteration drafts up to
+`num_assistant_tokens` tokens (default `5`, capped by the remaining budget)
+using greedy `argmax` over `assistant_model`'s last-position logits, stopping
+early when a draft token is an EOS token. The target forward then evaluates the
+draft block and returns logits for every input position; Snowmoon accepts the
+longest matching draft prefix, appends the target's next token (a replacement
+on mismatch or bonus token on full acceptance), and stops immediately when an
+accepted token is EOS or the budget is exhausted. Output sequences and
+`output_scores` logits match plain greedy generation for the same target model.
+
+Supported scope is intentionally strict: batch size 1, greedy decoding only
+(`do_sample = false` or temperature 0/top-k 1), `num_beams = 1`,
+`num_return_sequences = 1`, optional `attention_mask`, and `output_scores`.
+Streaming, custom/stopping criteria, logits processors, built-in repetition/
+frequency/presence/no-repeat penalties, bad words/forced tokens/constraints,
+and `min_length`/`min_new_tokens` are rejected with explicit errors.
+`assistant_model` receives the full accepted-plus-draft candidate sequence on
+each draft call and may return either a `{1, time, vocab}` / `{1, vocab}`
+logits tensor or `{ logits = ..., cache = ... }` for incremental assistant
+caching.
+
+Target forward hook: a speculative target must return logits shaped
+`{1, time, vocab}` with `time == input_length` for multi-token inputs (a 2D
+last-position tensor is rejected). With `use_cache = true` it must return
+`{ logits = ..., cache = ... }` where `cache` is a function or an object with
+`truncate(length)` (for example `sm.nn.KVCache`). Snowmoon feeds the full
+accepted-plus-draft sequence on the first cached call and then the unprocessed
+latent suffix (the last accepted token plus new drafts) on later calls, passes
+full-sequence attention masks, crops the returned cache to
+`accepted_sequence_length - 1` after verification so rejected drafts are
+discarded, and passes `context.cache_length`, `context.speculative = true`,
+`context.speculative_role = "target"`, and `context.speculative_draft_tokens`.
+Assistant calls carry `context.speculative_role = "assistant"`,
+`context.speculative_draft_index`, and `context.cache_length`; assistant cache
+tables are also cropped to the accepted processed prefix. `use_cache = false`
+uses stateless full-sequence target evaluation.
+
+Snowmoon hooks differ from HuggingFace v4.30.2's assisted decoding in several
+deliberate ways: Snowmoon exposes a forward-function protocol instead of model
+objects/tokenizers, uses a fixed `num_assistant_tokens` option instead of the
+persistent adaptive `assistant_model.max_assistant_tokens` heuristic, requires
+an explicit `{ logits, cache }` table to crop target KV cache rather than
+introspecting model `past_key_values`, and limits this phase to greedy batch-1
+decoding. Tests in `tests/generation_test.lua` cover stateless and cached
+targets, stateless/cached assistants, mismatches/partial acceptance, EOS and
+budget caps, logits parity with greedy generation, KVCache attention parity,
+context hooks, and validation on CPU/CUDA/Modal.
 
 ## Streaming output
 
@@ -386,13 +481,15 @@ Generation is eager Lua host orchestration and is unavailable inside `sm.jit`
 captures or replay. The callback is responsible for model execution, any KV
 cache lifecycle, and encoder-decoder memory (capture encoder outputs in a
 closure and call the decoder over decoder prefix tokens). Beam search, beam
-sampling, group beam search, and constrained beam search use full-sequence
-scoring without cached beam reordering, and group/constrained beam search are
-deterministic only. Arbitrary grammar/structured-output constraints
-(JSON-schema/regex/FSM backends such as llguidance, Outlines, or vLLM), custom
-constraint state machines, contrastive search, assisted/speculative generation,
-beam-index output, automatic tokenizer wrappers, and multi-GPU synchronized
-generation are not bundled. Generation uses tensor operations such as
+sampling, group beam search, and constrained beam search support both
+full-sequence scoring and reorderable cached scoring, and group/constrained
+beam search are deterministic only (diverse group beam search does not combine
+with stochastic beam sampling, matching HF v4.30). Beam indices and greedy
+assisted/speculative decoding are supported within the documented limits.
+Arbitrary grammar/structured-output constraints (JSON-schema/regex/FSM
+backends such as llguidance, Outlines, or vLLM), custom constraint state
+machines, contrastive search, automatic tokenizer wrappers, and multi-GPU
+synchronized generation are not bundled. Generation uses tensor operations such as
 concatenation, gather/scatter, sort/top-k, cumsum, and categorical sampling, so
 backend support follows those operators; CPU and CUDA are covered by the engine
 test suite.

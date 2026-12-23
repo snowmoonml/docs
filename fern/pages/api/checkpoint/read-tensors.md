@@ -6,11 +6,13 @@ title: "sm.checkpoint.read_tensors"
 sm.checkpoint.read_tensors(path, options)
 ```
 
-Reads one Safetensors file for a model conversion or inspection.
+Reads one Safetensors file or a sharded Safetensors index (`*.safetensors.index.json`) for a model conversion or inspection.
 
 ## Parameters
 
-- `path` is the file to read.
+- `path` is the file or shard index to read. For a shard index, tensor names are
+  validated against each shard header and the returned metadata includes the
+  index's `total_size` plus user metadata.
 - Set `options.float16 = "float32"` to widen stored F16 values to FP32. F16 NaNs become quiet FP32 NaNs. The reader rejects F16 by default.
 
 ## Returns

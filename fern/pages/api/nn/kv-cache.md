@@ -7,6 +7,7 @@ sm.nn.KVCache(options)
 KVCache:length()
 KVCache:capacity()
 KVCache:truncate(length)
+KVCache:reorder(sources)
 KVCache:reset()
 ```
 

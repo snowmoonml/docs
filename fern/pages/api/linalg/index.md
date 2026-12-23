@@ -88,16 +88,19 @@ orthonormal eigenvectors as columns with shape `{..., n, n}`; for a 2D input
 these are `{n}` and `{n, n}`. The optional `options.sweeps` is a positive
 integer controlling Jacobi sweeps (default `min(12, max(4, n))`). It supports
 autograd and JIT replay. Eigenvector signs are arbitrary and repeated
-eigenvalues do not have a unique basis.
+eigenvalues do not have a unique basis. Rotations replace only the affected
+columns/rows through slice+concat updates with precomputed index vectors,
+avoiding repeated index construction inside the Jacobi loop; rank-4 and higher
+leading batch dimensions are covered by NumPy-reference fixtures.
 
 `sm.linalg.svd(input, options)` computes the reduced (economy) singular value
 decomposition of `{..., m, n}` into `U` (`{..., m, k}`), singular values `S`
 descending (`{..., k}`), and `Vh` (`{..., k, n}`), where `k = min(m, n)`. It
-uses one-sided Jacobi rotations; optional `options.sweeps` controls sweeps
-(default `min(12, max(4, k))`). Rank-deficient and zero matrices receive an
-orthonormal completion for zero singular columns so `U * diag(S) * Vh`
-reconstructs the input. It supports autograd and JIT replay; singular vector
-signs are arbitrary.
+uses one-sided Jacobi rotations with the same precomputed-index slice+concat
+update path; optional `options.sweeps` controls sweeps (default
+`min(12, max(4, k))`). Rank-deficient and zero matrices receive an orthonormal
+completion for zero singular columns so `U * diag(S) * Vh` reconstructs the
+input. It supports autograd and JIT replay; singular vector signs are arbitrary.
 
 `sm.linalg.qr(input, options)` computes a Householder QR decomposition of
 `{..., m, n}`. The default `mode = "reduced"` returns `Q` (`{..., m, k}`) and
@@ -120,7 +123,9 @@ reverse-mode autograd, CPU/CUDA execution, and `sm.jit` replay. Eager calls
 raise on singular `solve`/`inv` matrices; under JIT replay pivoting does not
 read values, so callers must supply nonsingular matrices (singular inputs
 produce non-finite values). The decompositions `eigh`, `svd`, and `qr` also
-support batched leading dimensions, autograd, and JIT replay.
+support batched leading dimensions (including multiple batch axes tested at
+rank 4), autograd, and JIT replay. Rank-4 NumPy 2.5.4 reference values live in
+`tests/fixtures/linalg_higher_rank.lua`.
 
 ```lua
 local sm = require("snowmoon")

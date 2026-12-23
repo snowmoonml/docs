@@ -9,6 +9,7 @@ title: "Optimizers"
 - [`sm.optim.Adadelta`](/api/optim/adadelta)
 - [`sm.optim.Adafactor`](/api/optim/adafactor)
 - [`sm.optim.Shampoo`](/api/optim/shampoo)
+- [`sm.optim.SOAP`](/api/optim/soap)
 - [`sm.optim.Muon`](/api/optim/muon)
 - [`sm.optim.Adagrad`](/api/optim/adagrad)
 - [`sm.optim.RMSprop`](/api/optim/rmsprop)

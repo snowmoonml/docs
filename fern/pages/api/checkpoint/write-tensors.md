@@ -6,15 +6,32 @@ title: "sm.checkpoint.write_tensors"
 sm.checkpoint.write_tensors(path, tensors, options)
 ```
 
-Writes named tensors as one Safetensors file. Use it to export a model state after renaming or transforming tensors for another framework.
+Writes named tensors as one Safetensors file, or as a sharded Safetensors
+checkpoint when `path` ends in `.safetensors.index.json`. Use it to export or
+reshard a model state after renaming or transforming tensors for another
+framework.
 
 ## Parameters
 
-- `path` specifies the output file.
-- `tensors` is a plain table mapping string names to tensors. Views are written in logical row-major order. The name `__metadata__` is reserved.
-- `options.metadata` is an optional table of string keys and values.
-- `options.overwrite` allows replacing an existing file and defaults to `false`.
+- `path` specifies the output file. A `.safetensors.index.json` path writes
+  `stem-00001-of-NNNNN.safetensors` shards next to the index and a
+  `weight_map`/`metadata.total_size` index readable by
+  `read_tensors`/`with_tensors`/`load_weights`.
+- `tensors` is a plain table mapping string names to tensors. Views are written
+  in logical row-major order. The name `__metadata__` is reserved. Sharded
+  writes require at least one tensor and preserve each tensor whole in
+  deterministic sorted-name greedy shard order.
+- `options.metadata` is an optional table of string keys and values. For sharded
+  output, `metadata.total_size` may be present as a non-negative integer (for
+  example from a previous `read_tensors` call) and is recomputed; other values
+  must be strings.
+- `options.max_shard_size` (sharded paths only) is a positive exact integer
+  payload limit in bytes; default `10 GiB` (`10 * 1024^3`). A tensor larger than
+  the limit occupies its own shard.
+- `options.overwrite` allows replacing existing files and defaults to `false`.
+  For sharded writes, all shard and index destinations are checked before any
+  file is written.
 
 ## Returns
 
-No values. The file is published atomically.
+No values. Each file is published atomically (shards first, then the index).

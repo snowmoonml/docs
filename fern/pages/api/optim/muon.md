@@ -87,7 +87,7 @@ With gradient `g_t` and momentum `mu`:
   dimension-number reshaping are not included.
 - **Not included**: `foreach`/multi-tensor kernels, `maximize`, complex/sparse
   parameters, FP16/BF16 parameter state (use FP32/FP64 parameters and
-  gradients), >2D tensors, SOAP or other modern optimizers, and AdamW hybrid
-  helper wrappers (instantiate separate `sm.optim.AdamW` and
-  `sm.optim.Muon` optimizers for different parameter groups). Advanced Shampoo
-  features remain documented separately on the [Shampoo page](/api/optim/shampoo).
+  gradients), >2D tensors, and AdamW hybrid helper wrappers (instantiate separate
+  `sm.optim.AdamW` and `sm.optim.Muon` optimizers for different parameter
+  groups). See [SOAP](/api/optim/soap) for Adam-in-Shampoo-eigenbasis updates
+  and advanced Shampoo features on the [Shampoo page](/api/optim/shampoo).
