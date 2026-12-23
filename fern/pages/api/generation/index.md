@@ -10,8 +10,9 @@ sm.generation.generate(forward, input_ids, options)
 logits callback. It supports greedy decoding, multinomial sampling, deterministic
 beam search, stochastic beam sampling, and diverse group beam search, with
 HuggingFace-style repetition/no-repeat-ngram/minimum-length logits processors,
-EOS and padding handling, custom logits processors and stopping criteria, output
-scores, and optional incremental KV-cache inputs.
+EOS and padding handling, custom logits processors and stopping criteria,
+streaming output callbacks, output scores, and optional incremental KV-cache
+inputs.
 
 `input_ids` is an `int32` or `int64` tensor of shape `{batch, prompt_length}`
 containing positive one-based token IDs on any supported device. It is not
@@ -32,6 +33,7 @@ because cached beam reordering is not supported.
 | Context field | Meaning |
 | --- | --- |
 | `first` | `true` on the first generation step (the first model call). |
+| `prompt` | `true` in the streaming prompt callback (step `0`); `false` in generation callbacks and contexts. |
 | `step` | One-based generation step (`1..max_new_tokens`). |
 | `prompt_length` | Number of prompt tokens. |
 | `generated` | Tokens generated before this call (`step - 1`). |
@@ -78,11 +80,68 @@ because cached beam reordering is not supported.
 | `length_penalty` | `1` | Finite exponent used by beam/beam-sampling/group-beam hypothesis scores: cumulative log probability divided by `sequence_length ^ length_penalty`. The sequence length counts prompt tokens and tokens before a terminating EOS. Positive values favor longer sequences; negative values favor shorter ones. |
 | `logits_processor` | Unset | Function or dense array of functions `(input_ids, logits, context) -> logits`, called after the built-in processors and before token selection/warping. `input_ids` is the full sequence tensor. For beam search, beam sampling, and group beam search, `logits` and the returned tensor are processed log-probabilities; otherwise they are processed logits. The result must preserve `{rows, vocab}` shape, device, and a `float32`/`bfloat16` dtype. In group beam search the processors run once per group per step with group-local `input_ids` and logits (`batch * (num_beams / num_beam_groups)` rows) and `context.beam_group`. |
 | `stopping_criteria` | Unset | Function or dense array of functions `(input_ids, context) -> boolean`, called after each appended token; any `true` stops generation globally. `input_ids` is the updated full sequence and `context` uses the post-step values (`generated = step`, `length = prompt_length + step`). |
+| `row_stopping_criteria` | Unset | Function or dense array of functions `(input_ids, context) -> dense array of booleans` with one entry per output row, for greedy/sampling only (`num_beams = 1`). Called after each appended token when global `stopping_criteria` did not stop; `true` marks that row finished, so later steps append `pad_token_id` for it while remaining rows continue. Callbacks are OR-aggregated, returns are strictly validated, and all rows finished ends generation (no EOS required). Rejected with beam modes. |
+| `streamer` | Unset | Optional table with `put = function(value, context)` and optional `["end"] = function(context)` (use bracket syntax because `end` is a Lua keyword), or `false` to disable. `put` receives the original prompt tensor before generation (shape `{batch, prompt_length}`, `context.prompt = true`, `context.step = 0`) and then the appended token column `{rows, 1}` after every generated step (including pad tokens for finished rows; post-step context). `end` runs once after generation (including a zero-token budget). Rejected when `num_beams > 1`, including constrained/beam-sampling/group-beam modes. |
 | `output_scores` | `false` | Include `result.scores`, one `float32` tensor per generated step on the input device. Greedy scores are processed logits; sampling scores are processed logits before `sm.sample_token` temperature/top-k/top-p filtering; beam search scores are processed log-probabilities; beam sampling scores are warped processed log-probabilities after built-ins/custom processors and before cumulative beam scores; group beam scores are per-row processed log-probabilities after automatic diversity and built-ins/custom processors. Shape is `{rows, vocab}` with `rows` equal to `batch` for greedy, `batch * num_return_sequences` for sampling, and `batch * num_beams` for beam modes. |
 | `use_cache` | `false` | Pass only the newest token after the prompt so a callback can reuse KV caches. Supported for greedy and sampling; beam search, beam sampling, group beam search, and constrained beam search always pass full sequences. |
 | `attention_mask` | Unset | Optional `{batch, prompt_length}` `float32` or `bool` tensor on the input device. Snowmoon convention: zero marks a valid position and nonzero blocks it. Generation does not interpret the mask; it repeats/reorders rows with the model batch and appends zero (valid) columns for generated tokens, exposing the full mask in `context.attention_mask` (or group-local rows in group beam logits processors). |
 
-## Beam sampling
+## Per-row stopping criteria
+
+`row_stopping_criteria` extends Snowmoon's global `stopping_criteria` to
+independent output rows for greedy and sampling generation (including repeated
+sampling rows `batch * num_return_sequences`). Each callback receives the
+updated full sequence tensor and post-step context and must return a dense array
+of booleans with exactly one entry per row. Callbacks in an array are
+OR-aggregated; every callback is evaluated on every step until the loop stops.
+Global `stopping_criteria` is checked first; if it stops generation, row
+callbacks are not called on that step. Callback errors and malformed/non-boolean
+or wrong-length results fail atomically.
+
+A `true` entry marks that row finished after its current token is retained;
+subsequent steps append `pad_token_id` for that row (an error is raised if a
+finished row needs padding while `pad_token_id` is unset). Generation ends when
+all rows are finished, even when `eos_token_id` is unset, or when the normal
+token budget/global stopping criteria fire. If all rows stop on the same step,
+no pad token is required because the loop exits immediately. Beam modes
+reject `row_stopping_criteria` (`num_beams > 1`).
+
+HuggingFace Transformers v4.30/v5 `StoppingCriteria` callbacks return one
+boolean for the whole batch (any criterion stopping generation globally);
+vLLM exposes per-request stop strings/token IDs in asynchronous outputs rather
+than a per-row Lua callback. Snowmoon's `row_stopping_criteria` is therefore a
+documented synchronous extension on top of its existing global
+`stopping_criteria`, with the same strict validation and eager semantics.
+
+## Streaming output
+
+`streamer` provides synchronous token streaming for greedy and sampling
+generation (`num_beams = 1`). Prompt tokens are emitted first through
+`streamer.put(input_ids, context)` using the original `{batch, prompt_length}`
+prompt tensor on the input device/dtype and a context with `prompt = true`,
+`step = 0`, `generated = 0`, `length = input_length = prompt_length`, and
+`rows = batch`. After every generated step, the engine appends the selected
+column and calls `streamer.put(tokens, context)` with a `{rows, 1}` tensor on
+the input device/dtype (including any `pad_token_id` appended for already
+finished rows and the EOS token on the step it is emitted). Its context has
+`prompt = false` and post-step fields (`step`, `generated = step`,
+`length = prompt_length + step`, expanded `rows`, mask, and so on). Finally,
+`streamer.end(context)` is called once after normal completion, including
+`max_new_tokens = 0` (where only the prompt callback and end callback occur).
+`end` is optional; exceptions raised by callbacks propagate and do not trigger
+`end` afterward.
+
+This mirrors HuggingFace Transformers `BaseStreamer` (`put`/`end`, prompt
+emitted before decoding, generated tokens emitted step by step, and streamer
+rejected for beam search in v4.30.2 and v5.27.1). Snowmoon passes device token
+tensors directly and adds a context argument; HuggingFace passes CPU tensors and
+no context. vLLM's asynchronous per-request output generator and KerasHub
+`CausalLM.generate` have no equivalent synchronous callback streamer and are
+not modeled here. Streaming is not supported with beam search, beam sampling,
+diverse group beam search, or constrained beam modes; assisted/speculative
+generation hooks remain future G3 work.
+
+## Beam sampling## Beam sampling
 
 Stochastic beam sampling runs when `do_sample = true`, `num_beams > 1`, and
 `num_beam_groups = 1`, provided `temperature > 0` and `top_k ~= 1`. It requires

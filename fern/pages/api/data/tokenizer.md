@@ -21,14 +21,12 @@ or a table mapping each token string to a dense one-based integer ID. BPE and
 WordPiece expose `encode`, `encode_batch`, `decode`, `decode_batch`,
 `tokenize`, `convert_tokens_to_ids`, `convert_ids_to_tokens`, `token_to_id`,
 `id_to_token`, `vocab_size`, `get_vocab`, `state_dict`,
-`prepare_load_state_dict`, and `load_state_dict`. `encode_batch` for BPE and
-WordPiece supports both the legacy array-of-ID-arrays return and structured
-batch encoding with padding, truncation, attention masks, token-type IDs, and
-tensors on a selected device (see **Batch encoding** below). SentencePiece
-models use the shared encode/decode/tokenize/state methods plus
+`prepare_load_state_dict`, and `load_state_dict`. `encode_batch` for BPE, WordPiece, and SentencePiece supports both the legacy
+array-of-ID-arrays return and structured batch encoding with padding,
+truncation, attention masks, token-type IDs, and tensors on a selected device
+(see **Batch encoding** below). SentencePiece models also expose
 SentencePiece-specific piece score, type, special-ID, and normalization methods
-described below (`encode_batch` there currently returns the legacy ID-array
-list only). `state_dict` tables work with `sm.checkpoint.save`/`load`, and
+described below. `state_dict` tables work with `sm.checkpoint.save`/`load`, and
 passing a saved state table directly to `BPE(state)`, `WordPiece(state)`, or
 `SentencePiece(state)` reconstructs the tokenizer, including saved flags and
 SentencePiece model/normalizer metadata.
@@ -251,13 +249,13 @@ the legacy behavior or structured batch output:
 
 | Option | Default | Behavior |
 | --- | --- | --- |
-| `add_special_tokens` | `true` | Add wrapper special tokens through the tokenizer's `encode` (`[CLS]`/`[SEP]` for WordPiece; enabled BOS/EOS for BPE). |
+| `add_special_tokens` | `true` | Add wrapper special tokens through the tokenizer's `encode` (`[CLS]`/`[SEP]` for WordPiece; enabled BOS/EOS for BPE and SentencePiece). |
 | `padding` | `false` | `false`, `nil`, or `"do_not_pad"` disables padding; `true` or `"longest"` pads to the longest truncated row in the batch; `"max_length"` pads to `max_length` (requires `max_length`). |
 | `padding_side` | `"right"` | `"right"` appends pad tokens; `"left"` prepends them. Pad tokens have attention mask `0` and token-type ID `0`. |
 | `truncation` | `nil` | `true` or `"longest_first"` truncates to `max_length`; `false` or `"do_not_truncate"` disables truncation. When `nil`, supplying `max_length` enables truncation, matching Snowmoon's single-sequence `encode`. Other string strategies are rejected for single-sequence batches. |
 | `max_length` | Unset | Positive exact integer total length including wrapper special tokens. Required when truncation is enabled and for `padding = "max_length"`. Truncated content preserves wrapper special tokens. |
 | `truncation_side` | `"right"` | `"right"` keeps the first content tokens; `"left"` keeps the last content tokens. Wrapper special tokens are always preserved. |
-| `pad_token_id` | Tokenizer `pad_token` | One-based Snowmoon token ID validated against `vocab_size`. Overrides the tokenizer pad token. WordPiece uses its named `pad_token` when available; BPE has no named pad token property, so padding requires `pad_token_id` (or a configured token such as an added pad passed explicitly). |
+| `pad_token_id` | Tokenizer `pad_token` / model pad piece | One-based Snowmoon token ID validated against `vocab_size`. Overrides the tokenizer pad token. WordPiece uses its named `pad_token` when available, BPE has no named pad token property, and SentencePiece uses its `<pad>` control piece when present; otherwise padding requires an explicit `pad_token_id`. |
 | `pad_to_multiple_of` | Unset | Positive integer; requires padding. Rounds the padded target length up to a multiple. When `max_length` is also used, `max_length` must be a multiple of this value. |
 | `return_attention_mask` | `true` | Boolean; returns `attention_mask` with `1` for real tokens (including wrapper specials) and `0` for padding. |
 | `return_token_type_ids` | `true` | Boolean; returns all-zero `token_type_ids` of the padded length for single sequences. |
@@ -270,7 +268,9 @@ Transformers fast/slow conventions for longest/max-length padding, left/right
 sides, attention masks, and single-sequence token-type IDs. Fixtures in the
 engine are generated with HuggingFace tokenizers 0.23.3 for both WordPiece and
 BPE, including mask, truncation-side, padding-side, no-special-token, empty-text,
-and `pad_to_multiple_of` cases. Deliberate contract details and differences:
+and `pad_to_multiple_of` cases; SentencePiece batch fixtures combine actual
+SentencePiece 0.2.3 encode outputs with a Python reference for the same
+padding/truncation/mask/tensor contract. Deliberate contract details and differences:
 
 - Snowmoon exposes explicit one-based `pad_token_id` instead of a mutable
   tokenizer-level `pad_token` property, and BPE padding always requires an
@@ -313,11 +313,11 @@ assert(batch.attention_mask:shape()[2] == 8)
 assert(batch.token_type_ids:shape()[2] == 8)
 ```
 
-## SentencePiece / Unigram models
+## SentencePiece models
 
 `sm.tokenizer.load_sentencepiece(model_path, options)` reads a SentencePiece
-protobuf `.model` file directly from disk and returns a SentencePiece Unigram
-tokenizer. `options` accepts only `add_bos_token` and `add_eos_token` booleans
+protobuf `.model` file directly from disk and returns a SentencePiece tokenizer
+supporting **UNIGRAM**, **BPE**, **WORD**, and **CHAR** model types. `options` accepts only `add_bos_token` and `add_eos_token` booleans
 (default `false`); enabling either requires a matching CONTROL piece in the
 model. `sm.tokenizer.SentencePiece(state)` reconstructs a tokenizer from a saved
 state dict. Model file IDs are dense zero-based IDs converted to Snowmoon's
@@ -335,8 +335,8 @@ Supported model contents and behavior:
   `remove_extra_whitespaces`, `escape_whitespaces`). Malformed protobufs,
   duplicate/empty/null pieces, non-finite scores, invalid types, missing
   `unknown` pieces, invalid byte pieces, and unsupported model types fail with
-  explicit errors. Only `UNIGRAM` SentencePiece models are accepted; `BPE`,
-  `WORD`, and `CHAR` SentencePiece model files are rejected.
+  explicit errors. All four SentencePiece model types (`UNIGRAM`, `BPE`,
+  `WORD`, and `CHAR`) are accepted.
 - **Normalization.** Applies SentencePiece normalization in the inspected C++
   order: user-defined-symbol prefix protection, precompiled charsmap lookup via
   the Darts double-array trie when present (supporting real `nmt_nfkc` models),
@@ -345,11 +345,26 @@ Supported model contents and behavior:
   `add_dummy_prefix` as a prefix or suffix under `treat_whitespace_as_suffix`,
   and U+2581 (`▁`) whitespace escaping. `normalize(text)` exposes the normalized
   form for diagnostics.
-- **Unigram Viterbi encoding.** Segments normalized bytes with SentencePiece's
-  exact optimized Viterbi scoring: normal piece scores, user-defined score
-  `0.1 * (byte_length - 1)` with maximum-match preference, unknown score
-  `min_normal_score - 10`, deterministic first-path tie retention, and no
-  control/byte/UNUSED pieces in the matching trie.
+- **Model-specific encoding.** All models encode the normalized string and
+  then apply SentencePiece's processor-level unknown-run merging/byte fallback.
+  - **UNIGRAM:** exact optimized Viterbi scoring with normal piece scores,
+    user-defined score `0.1 * (byte_length - 1)` with maximum-match preference,
+    unknown score `min_normal_score - 10`, deterministic first-path tie
+    retention, and no control/byte/UNUSED pieces in the matching trie.
+  - **BPE:** deterministic prefix-matching symbolization with longest
+    user-defined symbol matches frozen, then SentencePiece's priority-queue
+    merge agenda using piece scores and tie-breaking by lower left position
+    (higher score first). Merges may use normal/user-defined/UNUSED pieces and
+    skip reserved types; deterministic encoding corresponds to dropout
+    `alpha = 0`. UNUSED merged pieces are recursively resegmented through the
+    recorded merge tree when needed.
+  - **WORD:** splits the normalized text into `▁`-prefixed words using
+    SentencePiece `SplitIntoWords` defaults and maps each word through
+    normal/user-defined pieces; missing, UNUSED, and reserved words map to the
+    unknown ID, preserving consecutive unknown-run merging.
+  - **CHAR:** walks UTF-8 characters while preferring longest user-defined
+    multi-character matches, then maps each symbol through normal/user-defined
+    pieces (missing/UNUSED/reserved map to unknown).
 - **Unknown and byte fallback.** Without byte fallback, consecutive unknown
   characters merge into one unknown ID for `encode` and into a single raw-surface
   token for `tokenize`. With `byte_fallback = true`, unknown UTF-8 bytes emit
@@ -364,12 +379,21 @@ Supported model contents and behavior:
   and `pad_id()` (one-based IDs or `nil`).
 - **Encoding options.** `encode(text, options)` accepts `add_special_tokens`
   (default `true`), per-call `add_bos`/`add_eos` booleans overriding configured
-  wrappers, `max_length`, and `truncation` (same wrapper-preserving truncation
-  contract as the other tokenizers). `tokenize(text)` returns piece strings
-  (merged raw surfaces for unknown runs and `<0xXX>` pieces for byte fallback)
-  without wrapper tokens. `encode_batch`/`decode_batch` loop the single-item
-  methods; structured padded/tensor batch output is currently only available
-  for BPE/WordPiece.
+  wrappers, `max_length`, `truncation`, `unk_piece`, and `reverse` (same
+  wrapper-preserving truncation contract as the other tokenizers).
+  `tokenize(text, options)` returns piece strings (merged raw surfaces for
+  unknown runs and `<0xXX>` pieces for byte fallback) without wrapper tokens;
+  with `{ unk_piece = true }` (also accepted by `encode`, where IDs are
+  unchanged), each contiguous unknown run emits the model's configured
+  `unk_piece` string once instead of the raw surface, matching SentencePiece's
+  `unk_piece` extra encode option. Byte-fallback models still emit `<0xXX>`
+  byte pieces for unknown bytes. With `reverse = true`, `encode` reverses the
+  encoded content IDs before optional BOS/EOS wrappers and before
+  `max_length` truncation; `tokenize(text, { reverse = true })` reverses piece
+  strings (and composes with `unk_piece`). Tokenization-only `unk_piece` and
+  `reverse` are rejected in structured `encode_batch` options. `encode_batch`/`decode_batch` loop the
+  single-item methods; structured padded/tensor batch output is available for
+  BPE/WordPiece/SentencePiece through the shared batch encoder.
 - **Inspection methods.** `piece_score(id)`, `is_normal(id)`, `is_unknown(id)`,
   `is_control(id)`, `is_user_defined(id)`, `is_byte(id)`, `is_unused(id)`,
   `token_to_id`, `id_to_token`, `convert_tokens_to_ids` (unknown tokens fall
@@ -378,9 +402,12 @@ Supported model contents and behavior:
 
 Fixtures generated by executing **SentencePiece 0.2.3** cover identity
 normalization, byte fallback, `nmt_nfkc` precompiled charsmap normalization with
-user-defined/control pieces and custom `unk_surface`, and
-`treat_whitespace_as_suffix`; expected piece tables, scores, types, IDs, pieces,
-decoded text, normalized text, and BOS/EOS wrappers all match the reference.
+user-defined/control pieces and custom `unk_surface`,
+`treat_whitespace_as_suffix`, and dedicated BPE (with user-defined symbols and
+byte fallback), WORD (with user-defined symbol and unknown-run merging), and
+CHAR (with multi-character user-defined symbols) models; expected piece tables,
+scores, types, IDs, pieces, decoded text, normalized text, and BOS/EOS wrappers
+all match the reference.
 
 ```lua
 local sm = require("snowmoon")
@@ -391,12 +418,14 @@ local normalized = tokenizer:normalize("  Hello   world  ")
 ```
 
 Remaining SentencePiece scope is explicit: model **training** (EM/Unigram/
-BPE/WordPiece SentencePiece trainers), BPE/WORD/CHAR SentencePiece inference
-models, n-best/sampling APIs, `unk_piece` extra encode options, non-empty
-denormalizer charsmap specs, normalized-to-original alignment/offsets, and
-automatic `from_pretrained` `.model` directory detection are not implemented.
-Use `load_sentencepiece` directly for `.model` files; `from_pretrained` retains
-its explicit unsupported-format rejection for SentencePiece directories.
+BPE/WordPiece SentencePiece trainers), BPE dropout/`SampleEncode` and n-best
+APIs, non-empty denormalizer charsmap specs, and normalized-to-original
+alignment/offsets are not implemented. Structured
+batch encoding is supported for SentencePiece through the shared batch helper;
+SentencePiece `encode_batch` still requires explicit `pad_token_id` when the
+model has no `<pad>` control piece. `from_pretrained` now detects SentencePiece
+model directories as described below; model files can also be loaded directly
+with `load_sentencepiece`.
 
 ## Load tokenizer files
 
@@ -417,12 +446,18 @@ empty files, and duplicate tokens are rejected. `options` accepts the
 `WordPiece` options except `vocab`.
 
 `sm.tokenizer.from_pretrained(directory, options)` loads a local directory
-containing classic tokenizer files. `options` accepts only `{ kind = "bpe" }` or
-`{ kind = "wordpiece" }` to resolve a directory that contains both layouts. A
-BPE directory contains `vocab.json` and `merges.txt`; a WordPiece directory
-contains `vocab.txt`. A directory containing only `tokenizer.json` or a
-SentencePiece `.model` file is rejected with an explicit unsupported-format
-error; load `.model` files directly with `sm.tokenizer.load_sentencepiece`.
+containing classic or SentencePiece tokenizer files. `options` accepts
+`{ kind = "bpe" }`, `{ kind = "wordpiece" }`, or `{ kind = "sentencepiece" }`
+to resolve a directory containing multiple layouts; omit `kind` for automatic
+detection. A BPE layout uses `vocab.json` and `merges.txt`; a WordPiece layout
+uses `vocab.txt`; a SentencePiece layout uses one recognized model file:
+`tokenizer.model`, `spiece.model`, `sentencepiece.bpe.model`, `spm.model`, or
+`vocabulary.spm` (the KerasHub asset name). Mixing layouts without `kind`, or
+providing multiple SentencePiece model files, raises an ambiguity error. A
+directory containing only `tokenizer.json` remains an explicit unsupported
+error; when a recognized model/classic layout is present, `tokenizer.json` is
+ignored and Snowmoon loads the native files. SentencePiece model files can
+also be loaded directly with `sm.tokenizer.load_sentencepiece`.
 
 The directory loader also reads these optional files when present:
 
@@ -460,6 +495,31 @@ The directory loader also reads these optional files when present:
   `additional_special_tokens` followed by `extra_special_tokens`, removing
   duplicates by first occurrence.
 
+SentencePiece directory loading (`from_pretrained` with automatic detection
+or `kind = "sentencepiece"`) follows HuggingFace Llama/T5 file conventions plus
+Snowmoon/KerasHub-compatible asset names. The SentencePiece model itself
+supplies pieces, scores, types, normalizer rules, and default special tokens.
+Optional `tokenizer_config.json` / `special_tokens_map.json` may set
+`add_bos_token` and `add_eos_token` booleans (default `false`, matching
+`load_sentencepiece`, not HF Llama's hardcoded default `true`); behavior keys
+other than these two are rejected. Named token roles (`unk_token`, `sep_token`,
+`pad_token`, `cls_token`, `mask_token`, `bos_token`, `eos_token`) must match the
+model's role token when that role exists or name a token already present in the
+model vocabulary; disabling a model role with `null` is rejected; additional
+special tokens must already exist in the model vocabulary.
+`added_tokens_decoder` and legacy `added_tokens.json` entries are validated
+against existing model IDs (zero-based file IDs) and must match the model
+pieces; Snowmoon does not dynamically add tokens to a SentencePiece model.
+`legacy` and `use_default_system_prompt` must be booleans when present and are
+accepted as ignored HF metadata; `sp_model_kwargs` must be absent, `null`, or an
+empty object, and `extra_ids` must be absent, `null`, or `0`. Unknown config
+keys, conflicting role definitions between the two config files, non-matching
+added-token IDs, non-empty `sp_model_kwargs`, and `extra_ids > 0` fail clearly.
+HF Transformers v4.30/v5 Llama uses `tokenizer.model` and T5 uses
+`spiece.model`; KerasHub SentencePiece tokenizers save `vocabulary.spm` with
+`add_bos`/`add_eos` defaults false. SentencePiece directory loading does not
+parse `tokenizer.json` pipelines or support runtime added tokens.
+
 ```lua
 local sm = require("snowmoon")
 local tokenizer = sm.tokenizer.from_pretrained("/path/to/local/tokenizer")
@@ -467,12 +527,12 @@ local ids = tokenizer:encode("Hello, world!")
 local text = tokenizer:decode(ids, { skip_special_tokens = true })
 ```
 
-SentencePiece/Unigram model loading, encoding, normalization, and decoding are
-supported for existing `.model` files; SentencePiece model training and
-SentencePiece BPE/WORD/CHAR models are not bundled. `tokenizer.json` pipelines,
-TF-Text threshold-style WordPiece learner options, automatic SentencePiece
-directory loading in `from_pretrained`, and remote hub downloads are not
-bundled. Supply vocabulary/merges/vocab.txt/`.model` files or a saved state
+SentencePiece model loading, encoding, normalization, decoding, structured
+batch encoding, and automatic directory loading in `from_pretrained` are
+supported for existing UNIGRAM, BPE, WORD, and CHAR `.model` files;
+SentencePiece model training, BPE dropout/n-best sampling, and denormalizer
+charsmaps are not bundled. `tokenizer.json` pipelines, TF-Text threshold-style
+WordPiece learner options, and remote hub downloads are not bundled. Supply vocabulary/merges/vocab.txt/`.model` files or a saved state
 table, or train a BPE/WordPiece tokenizer with `train_bpe`/`train_wordpiece`.
 All tokenizers are eager Lua host helpers and do not create device tensors
 except through explicit structured batch encoding options.
