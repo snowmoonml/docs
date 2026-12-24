@@ -4,6 +4,7 @@ title: "sm.optim.GradScaler"
 
 ```lua
 sm.optim.GradScaler(options)
+sm.optim.MasterWeights(parameters)
 GradScaler:get_scale()
 GradScaler:scale(loss)
 GradScaler:step(optimizer, options)
@@ -29,3 +30,31 @@ for missing gradients. It returns `nil` on overflow. Then call
 `update(applied)`. Save the scaler as a checkpoint component with your
 optimizer. The restore methods require matching growth and backoff
 settings. `prepare_load_state_dict` validates and returns an apply closure.
+
+## `sm.optim.MasterWeights(parameters)`
+
+Wraps a dense array of independent low-precision (`float16`/`bfloat16`) or
+`float32` CPU/CUDA parameter tensors with separate FP32 master leaf tensors for
+optimizer updates. All masters stay on their source device.
+
+Methods:
+
+- `master:parameters()` returns a dense copy of the FP32 master array.
+- `master:load_from_model()` copies source values into the masters, rounding
+  low-precision parameters to FP32.
+- `master:sync_gradients()` validates every source `.grad` before atomically
+  replacing master gradients, casting gradients to FP32; missing source
+  gradients clear the corresponding master gradient.
+- `master:copy_to_model()` writes master values back into source parameters
+  using each parameter's original dtype.
+- `master:state_dict()`, `master:prepare_load_state_dict(state)`, and
+  `master:load_state_dict(state)` validate and checkpoint the FP32 masters as a
+  checkpoint component.
+
+Pass `master:parameters()` to an optimizer, and use the returned wrapper in
+`sm.checkpoint` component maps. GradScaler composes naturally: assign/scale
+source gradients, call `sync_gradients()`, run `scaler:step(optimizer)` on the
+FP32 masters (non-finite gradients skip atomically and back off scale), then
+`copy_to_model()`. Restoring masters does not implicitly overwrite the model;
+call `copy_to_model()` after loading model and master components when the
+low-precision model should reflect the restored masters.

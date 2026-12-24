@@ -4,6 +4,7 @@ title: "sm.nn.silu"
 
 ```lua
 sm.nn.silu(input)
+sm.nn.swiglu(gate, up)
 sm.nn.SiLU()
 ```
 
@@ -24,3 +25,12 @@ print(string.format("%.3f %.3f %.3f", activated:get(1), activated:get(2), activa
 ```text
 -0.538 0.000 1.462
 ```
+
+## `sm.nn.swiglu(gate, up)`
+
+Computes the SwiGLU activation, `silu(gate) * up`, for matching tensor shapes and
+devices. On contiguous eager float32 CUDA inputs (or BF16 inputs under explicit
+`sm.autocast({ activations = "bfloat16" })` storage) it uses a fused
+forward/backward kernel that computes both gate and up gradients in one launch
+with FP32 gradients; other devices, dtypes, layouts, transforms, and
+capture/replay fall back to the composition `sm.nn.silu(gate) * up`.

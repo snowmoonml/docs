@@ -63,9 +63,12 @@ end
 ```
 
 `total_cpu_ms` is the elapsed CPU clock time for the call and `total_calls`
-sums every recorded operation call. Parallel asynchronous GPU work is not
-included in CPU-clock timings; synchronize explicitly before timing GPU
-segments.
+sums every recorded operation call. `total_allocations` and
+`total_allocated_bytes` count tensor storage allocations performed through the
+engine allocator during the call; each operation reports its direct
+`allocations`/`allocated_bytes` (nested operation allocations accrue to the
+nested operation). Parallel asynchronous GPU work is not included in CPU-clock
+timings; synchronize explicitly before timing GPU segments.
 
 ## CUDA event profiling
 
@@ -73,7 +76,10 @@ segments.
 report followed by the function's results. It records timing CUDA events around
 each registered operation and the whole call, synchronizes the stream once, and
 reports per-operation call counts and inclusive/exclusive GPU milliseconds in
-`operations` plus `total_gpu_ms` and CPU launch wall time `total_cpu_ms`.
-Event-recording overhead makes very small kernels appear larger; use it to
-compare relative GPU costs and nested op shares, not as a grader threshold.
-Nested profiling and capture/replay are rejected.
+`operations` plus `total_gpu_ms`, CPU launch wall time `total_cpu_ms`, and tensor-allocation
+totals/direct per-op `allocations`/`allocated_bytes`. Metadata/view operations
+report zero GPU time without recording events, avoiding view-event overhead in
+the timeline. Event-recording overhead makes very small
+kernels appear larger; use it to compare relative GPU costs and nested op
+shares, not as a grader threshold. Nested profiling and capture/replay are
+rejected.
