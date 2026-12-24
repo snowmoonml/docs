@@ -22,8 +22,9 @@ for fixed inputs. Multiple tensor results return two lists in return order.
 Unsupported forward derivative rules raise when an active tangent reaches
 them. Forward rules cover linear unfold/fold paths used by 1D/3D convolutions
 and transposed convolutions, average 2D/3D/adaptive pooling, and total-axis
-`mean`/`sum`/`var`/`std` reductions with `keepdim`; max-pooling `jvp` is
-explicitly rejected as non-linear. `sm.custom_gradient` and
+`mean`/`sum`/`var`/`std` reductions with `keepdim`; CTC loss forward-mode
+uses its exact logit derivative; max-pooling `jvp` is explicitly rejected as
+non-linear. `sm.custom_gradient` and
 `sm.register_op` accept an explicit `jvp` callback for custom forward rules;
 operators without one reject active tangents explicitly. Higher-order reverse mode and mixed
 forward-over-reverse Hessian-vector products are supported through `var`/`std`

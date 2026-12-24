@@ -10,7 +10,7 @@ Registers an eager named operator and returns a callable that dispatches by inpu
 
 ## Parameters
 
-`name` has the form `package::name`. `specification.forward` maps CPU and CUDA device names to callbacks taking `(context, ...)`. Optional fields include `backward`, `jvp(saved, output, tangent1, ..., tangentN)`, `mutates`, `aliases`, and `cuda_kernels`. `jvp` is required when an active forward-mode tangent reaches the operator; mutating operators are rejected inside `sm.jvp`.
+`name` has the form `package::name`. `specification.forward` maps CPU and CUDA device names to callbacks taking `(context, ...)`. Optional fields include `backward`, `jvp(saved, output, tangent1, ..., tangentN)`, `mutates`, `aliases`, and `cuda_kernels`. `jvp` is required when an active forward-mode tangent reaches the operator; inputs, saved values, outputs, and input tangents are write-protected inside the rule and the rule receives a shallow copy of the saved table, and mutating operators are rejected inside `sm.jvp`.
 
 ## Returns
 
