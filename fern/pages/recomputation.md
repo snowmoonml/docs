@@ -17,7 +17,7 @@ local weight = sm.tensor({1, 0, 0, 1}, {2, 2}, { requires_grad = true })
 block(x, weight, 1337):sum():backward()
 ```
 
-Pass trainable tensors and changing inputs explicitly. Supply a seed for dropout and immutable keys for random tensor draws. Keep captured constants and Lua state stable between forward and backward. Regions return one floating-point tensor and support first-order gradients, forward-mode `sm.jvp`, and composition with `sm.grad` in either order, including Hessian-vector products. Nested remat, custom operator or backward callbacks, and in-place writes raise errors inside a tracked region.
+Pass trainable tensors and changing inputs explicitly. Supply a seed for dropout and immutable keys for random tensor draws. Keep captured constants and Lua state stable between forward and backward. Regions return one floating-point tensor and support first-order gradients, forward-mode `sm.jvp`, and composition with `sm.grad` in either order, including Hessian-vector products; if an outer reverse pass tracks a primal or tangent, forward-mode remat transparently uses the ordinary differentiable graph. Nested remat, custom operator or backward callbacks, and in-place writes raise errors inside a tracked region.
 
 ## Built-in choices
 

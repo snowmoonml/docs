@@ -36,7 +36,9 @@ nested reverse-mode derivatives by transparently falling back to the ordinary
 differentiable graph during higher-order differentiation (rematerialization is
 a memory optimization). Forward-mode `jvp` propagates tangents through explicit
 `remat` regions and composes with `sm.grad` in either order, including
-Hessian-vector products through supported backward rules.
+Hessian-vector products through supported backward rules; when an outer
+reverse pass tracks a primal or tangent, remat falls back to the ordinary
+differentiable graph to preserve reverse-of-forward derivatives.
 
 `vmap` returns a callable that lowers supported operations over a batch.
 Use `in_axes` and `out_axes` to select one-based mapped axes, with axis 1
