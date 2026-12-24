@@ -23,7 +23,9 @@ Unsupported forward derivative rules raise when an active tangent reaches
 them. Forward rules cover linear unfold/fold paths used by 1D/3D convolutions
 and transposed convolutions, average 2D/3D/adaptive pooling, and total-axis
 `mean`/`sum`/`var`/`std` reductions with `keepdim`; max-pooling `jvp` is
-explicitly rejected as non-linear. Higher-order reverse mode and mixed
+explicitly rejected as non-linear. `sm.custom_gradient` and
+`sm.register_op` accept an explicit `jvp` callback for custom forward rules;
+operators without one reject active tangents explicitly. Higher-order reverse mode and mixed
 forward-over-reverse Hessian-vector products are supported through `var`/`std`
 backward rules (including axes, keepdim, and correction/zero-variance cases)
 through `embedding_lookup` / its differentiable transpose adjoint (including
@@ -31,7 +33,9 @@ zero-padding index 0), through overwrite `scatter` via a differentiable
 zeroed-input/scatter-adjoint rule. Explicit `sm.remat` regions also support
 nested reverse-mode derivatives by transparently falling back to the ordinary
 differentiable graph during higher-order differentiation (rematerialization is
-a memory optimization; forward-mode `jvp` through `remat` remains unsupported).
+a memory optimization). Forward-mode `jvp` propagates tangents through explicit
+`remat` regions and composes with `sm.grad` in either order, including
+Hessian-vector products through supported backward rules.
 
 `vmap` returns a callable that lowers supported operations over a batch.
 Use `in_axes` and `out_axes` to select one-based mapped axes, with axis 1

@@ -5,7 +5,7 @@ description: Supply a custom backward rule or register a device-specific operato
 
 ## Supply a backward rule
 
-Use `sm.custom_gradient(forward, backward)` when your forward uses Snowmoon operations and you want to provide its derivative. The forward function returns one floating-point tensor with fresh storage and an optional table of saved values.
+Use `sm.custom_gradient(forward, backward, jvp)` when your forward uses Snowmoon operations and you want to provide its derivative. The forward function returns one floating-point tensor with fresh storage and an optional table of saved values.
 
 ```lua
 local sm = require("snowmoon")
@@ -25,8 +25,10 @@ print(x.grad:get()) -- 6
 
 Pass differentiable tensors as arguments. Return one backward result per forward argument and use an explicit `nil` for an argument without a contribution. Gradient tensors use FP32 and match the input's shape and device. Treat saved tensors and their views as read-only.
 
+Add the optional `jvp(saved, output, tangent1, ..., tangentN)` callback to support `sm.jvp`. It receives one tangent or `nil` per forward argument and returns the output tangent with matching metadata. Forward callbacks run without recording tangents; a missing `jvp` raises an explicit error when an active tangent reaches the call.
+
 ## Register a device-specific operator
 
-Use `sm.register_op("package::name", specification)` to dispatch a named operator to CPU or CUDA implementations. The implementation receives a context that manages allocation and native pointers. Operators are functional by default. Declare mutations and output aliases in the specification if the operator writes to an input or returns a view of it.
+Use `sm.register_op("package::name", specification)` to dispatch a named operator to CPU or CUDA implementations. The implementation receives a context that manages allocation and native pointers. Operators are functional by default. Declare mutations and output aliases in the specification if the operator writes to an input or returns a view of it. Add an optional `jvp` field with the same callback contract to enable forward-mode differentiation; mutating operators remain unavailable inside `sm.jvp`.
 
 See the [registered-operator contract and kernel example](https://github.com/snowmoonml/snowmoonml/blob/main/docs/guide.md#register-a-named-operator) before implementing a native operator. Verify its forward output and gradients on each device you support.

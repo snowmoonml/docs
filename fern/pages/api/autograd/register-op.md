@@ -10,7 +10,7 @@ Registers an eager named operator and returns a callable that dispatches by inpu
 
 ## Parameters
 
-`name` has the form `package::name`. `specification.forward` maps CPU and CUDA device names to callbacks taking `(context, ...)`. Optional fields include `backward`, `mutates`, `aliases`, and `cuda_kernels`.
+`name` has the form `package::name`. `specification.forward` maps CPU and CUDA device names to callbacks taking `(context, ...)`. Optional fields include `backward`, `jvp(saved, output, tangent1, ..., tangentN)`, `mutates`, `aliases`, and `cuda_kernels`. `jvp` is required when an active forward-mode tangent reaches the operator; mutating operators are rejected inside `sm.jvp`.
 
 ## Returns
 
@@ -18,4 +18,4 @@ An eager callable. See the [kernel and context contract](https://github.com/snow
 
 ## Errors
 
-Raises for duplicate or invalid names, a missing device implementation, undeclared aliases, or writes that violate the mutation declaration.
+Raises for duplicate or invalid names, a missing device implementation, an invalid or missing `jvp` rule for active tangents, undeclared aliases, mismatched output tangents, or writes that violate the mutation declaration.

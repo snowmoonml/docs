@@ -3,14 +3,14 @@ title: "sm.custom_gradient"
 ---
 
 ```lua
-sm.custom_gradient(forward, backward)
+sm.custom_gradient(forward, backward, jvp)
 ```
 
 Wraps an eager function with a user-supplied derivative.
 
 ## Parameters
 
-`forward(...)` returns a floating tensor with fresh storage plus an optional flat table of saved values. `backward(saved, dy)` returns one FP32 tensor or explicit `nil` per forward argument.
+`forward(...)` returns a floating tensor with fresh storage plus an optional flat table of saved values. `backward(saved, dy)` returns one FP32 tensor or explicit `nil` per forward argument. The optional `jvp(saved, output, tangent1, ..., tangentN)` returns one tangent tensor matching the output's shape, dtype, and device; pass `nil` for forward arguments without an active tangent.
 
 ## Returns
 
@@ -18,4 +18,4 @@ An eager callable that uses the supplied derivative. See [Extend autograd](/cust
 
 ## Errors
 
-Raises for aliased output storage, mismatched gradient shape or device, or modified saved tensors.
+Raises for aliased output storage, mismatched gradient or tangent shape or device, a missing `jvp` rule when an active tangent reaches the call, modified saved tensors, or writes to protected inputs inside a rule.
