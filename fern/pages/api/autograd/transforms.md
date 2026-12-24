@@ -31,7 +31,9 @@ forward-over-reverse Hessian-vector products are supported through `var`/`std`
 backward rules (including axes, keepdim, and correction/zero-variance cases)
 through `embedding_lookup` / its differentiable transpose adjoint (including
 zero-padding index 0), through overwrite `scatter` via a differentiable
-zeroed-input/scatter-adjoint rule. Explicit `sm.remat` regions also support
+zeroed-input/scatter-adjoint rule, and through `custom_gradient` /
+`register_op` backward callbacks written with Snowmoon operations. Explicit
+`sm.remat` regions also support
 nested reverse-mode derivatives by transparently falling back to the ordinary
 differentiable graph during higher-order differentiation (rematerialization is
 a memory optimization). Forward-mode `jvp` propagates tangents through explicit

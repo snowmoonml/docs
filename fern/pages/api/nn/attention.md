@@ -20,12 +20,13 @@ For already projected Q, K, and V, use [`sm.nn.scaled_dot_product_attention`](/a
 
 | Field | Behavior |
 | --- | --- |
-| `padding_mask` | FP32 tensor of shape `{batch, time}`. A nonzero entry blocks the token as both a query and a key. A zero allows it. |
-| `attention_mask` | FP32 tensor of shape `{time, time}` or `{batch, time, time}`, with the query axis before the key axis. A nonzero entry blocks that pair across all heads. A two-dimensional mask applies to every batch item. |
+| `padding_mask` | FP32 tensor of shape `{batch, time}`. A nonzero entry blocks the token as both a query and a key. A zero allows it. With a KV cache, pass the prefix mask shaped `{batch, offset + time}`, where `offset = cache:length()`. |
+| `attention_mask` | FP32 tensor of shape `{time, time}` or `{batch, time, time}`, with the query axis before the key axis. A nonzero entry blocks that pair across all heads. A two-dimensional mask applies to every batch item. With a KV cache, shape it as `{time, offset + time}` or `{batch, time, offset + time}` for the current query rows against all cached keys. |
 | `dropout` | Dropout probability or a callback applied to the attention weights. Omit it for a forward without dropout. |
 | `seed` | Required with a numeric dropout probability. |
+| `cache` | A `sm.nn.KVCache` for causal cached chunks. Requires zero dropout and no seed; call inside `sm.no_grad`. |
 
-The masks must share the input device. A pair stays blocked if either mask blocks it or, when `causal` is enabled, if the key is later than the query. The positional `layer(input, dropout, seed)` call also accepts a numeric probability or a callback.
+The masks must share the input device. A pair stays blocked if either mask blocks it or, when `causal` is enabled, if the key is later than the query. The positional `layer(input, dropout, seed)` call also accepts a numeric probability or a callback. Cached calls apply the same causal rule across the cached prefix and the current chunk; masked cached chunks match uncached masked attention.
 
 ## Returns
 
@@ -42,6 +43,7 @@ Padded queries and queries with no visible keys produce zero output, including w
 | Standard attention | Used for other causal calls, including tiled-enabled calls with a dropout callback. Eligible CUDA scores use the fused causal softmax when there is no user mask. |
 | Non-causal attention | Used when `causal = false`. The visibility mask is all ones (or combines user masks), and scores use masked softmax without the causal-only fast paths. |
 | Masked attention | Used when either mask is supplied. The CPU and CUDA paths apply the combined mask to the scores before normalization. |
+| Cached masked attention | Used when `cache` is combined with `padding_mask` or `attention_mask`. The current chunk's padded values are zeroed before projection, padded keys stay blocked across cached positions, and inactive query rows zero their output after the value projection. |
 
 The constructor rejects the tiled option on an unsupported device or with a head width other than 64. [Activation storage policy](/api/runtime/autocast) · [Matmul precision](/api/runtime/matmul-precision)
 
