@@ -86,8 +86,12 @@ symmetric matrix `{n, n}` or batched `{..., n, n}` using cyclic Jacobi
 rotations. It returns eigenvalues in ascending order with shape `{..., n}` and
 orthonormal eigenvectors as columns with shape `{..., n, n}`; for a 2D input
 these are `{n}` and `{n, n}`. The optional `options.sweeps` is a positive
-integer controlling Jacobi sweeps (default `min(12, max(4, n))`). It supports
-autograd and JIT replay. Eigenvector signs are arbitrary and repeated
+integer controlling Jacobi sweeps (default `min(12, max(4, n))`). The optional
+eager-only `options.tol` is a positive finite convergence threshold; sweeps stop
+early when the maximum off-diagonal absolute value is at most
+`tol * max(1, max diagonal absolute value)`. Supplying `tol` during JIT capture
+or replay raises explicitly. It supports autograd and JIT replay. Eigenvector
+signs are arbitrary and repeated
 eigenvalues do not have a unique basis. Rotations replace only the affected
 columns/rows through slice+concat updates with precomputed index vectors,
 avoiding repeated index construction inside the Jacobi loop; rank-4 and higher
@@ -98,7 +102,10 @@ decomposition of `{..., m, n}` into `U` (`{..., m, k}`), singular values `S`
 descending (`{..., k}`), and `Vh` (`{..., k, n}`), where `k = min(m, n)`. It
 uses one-sided Jacobi rotations with the same precomputed-index slice+concat
 update path; optional `options.sweeps` controls sweeps (default
-`min(12, max(4, k))`). Rank-deficient and zero matrices receive an orthonormal
+`min(12, max(4, k))`). The optional eager-only positive `options.tol` stops
+sweeps once the Gram matrix off-diagonal maximum is at most
+`tol * max(1, max diagonal absolute value)`; it is rejected during JIT capture
+or replay. Rank-deficient and zero matrices receive an orthonormal
 completion for zero singular columns so `U * diag(S) * Vh` reconstructs the
 input. It supports autograd and JIT replay; singular vector signs are arbitrary.
 

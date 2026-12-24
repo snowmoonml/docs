@@ -5,12 +5,15 @@ title: "Check custom operators and gradients"
 ```lua
 sm.testing.opcheck(operator, inputs, options)
 sm.testing.gradcheck(fn, inputs, options)
+sm.testing.profile(fn, ...)
+sm.testing.profile_cuda(fn, ...)
 ```
 
-Both helpers return `true` on success and raise on failure. They run on
-the supplied device using isolated tensor copies and preserve the
-caller's input values and gradients. Functions should be deterministic
-for the supplied inputs and avoid side effects outside those tensors.
+The operator and gradient helpers return `true` on success and raise on
+failure. They run on the supplied device using isolated tensor copies and
+preserve the caller's input values and gradients. Functions should be
+deterministic for the supplied inputs and avoid side effects outside those
+tensors.
 
 ## Operator contract
 
@@ -39,3 +42,38 @@ arrays may contain scalar settings and integer index tensors.
 local x = sm.tensor({ 0.2, -0.5, 0.75 })
 sm.testing.gradcheck(function(value) return value * value end, { x })
 ```
+
+## Profiling operations
+
+`profile` runs a function in eager mode and returns a report followed by
+the function's own return values. The report records CPU-clock call counts
+and inclusive/exclusive milliseconds for registered Snowmoon operations,
+including nested operations invoked by composites and backward passes.
+Profiling is unavailable during capture/replay, and nested profiling is
+rejected:
+
+```lua
+local report, output = sm.testing.profile(function()
+    local x = sm.tensor({ 0.5, -1, 2, 4 }, { 2, 2 })
+    return x * x + x
+end)
+for _, operation in ipairs(report.operations) do
+    print(operation.name, operation.calls, operation.exclusive_ms, operation.inclusive_ms)
+end
+```
+
+`total_cpu_ms` is the elapsed CPU clock time for the call and `total_calls`
+sums every recorded operation call. Parallel asynchronous GPU work is not
+included in CPU-clock timings; synchronize explicitly before timing GPU
+segments.
+
+## CUDA event profiling
+
+`profile_cuda` runs an eager function on the current CUDA stream and returns a
+report followed by the function's results. It records timing CUDA events around
+each registered operation and the whole call, synchronizes the stream once, and
+reports per-operation call counts and inclusive/exclusive GPU milliseconds in
+`operations` plus `total_gpu_ms` and CPU launch wall time `total_cpu_ms`.
+Event-recording overhead makes very small kernels appear larger; use it to
+compare relative GPU costs and nested op shares, not as a grader threshold.
+Nested profiling and capture/replay are rejected.

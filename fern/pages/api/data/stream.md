@@ -4,10 +4,12 @@ title: "Checkpointable streams"
 
 ```lua
 local source = sm.data.lines("records.txt")
+local jsonl = sm.data.jsonl("records.jsonl")
 local loader = sm.data.stream(source, { batch_size = 32 })
 local records = loader()
 sm.checkpoint.save("run.chk", { data = loader, model = model, optimizer = optimizer })
 source:close()
+jsonl:close()
 ```
 
 ## `sm.data.stream(source, options)`
@@ -46,3 +48,21 @@ Opening a file computes a content fingerprint in bounded memory. An
 identical relocated file can resume. Pass `options.fingerprint` if you
 already have a verified immutable content identity and want to skip
 scanning the file. Keep the underlying file immutable while it is open.
+
+## `sm.data.jsonl(path, options)`
+
+Creates a checkpointable sequential source that decodes one strict RFC 8259
+JSON value per line using the engine JSON parser. It composes with
+`sm.data.stream`, including cursor validation, error rollback, and checkpoint
+fingerprints. A line that is not valid JSON raises an error naming the record's
+byte offset; a blank line is invalid.
+
+- `max_depth` defaults to `64` and bounds nested arrays/objects.
+- `fingerprint` passes an externally verified immutable content identity
+  through to the underlying line source.
+- The derived fingerprint includes the JSONL decoder version, `max_depth`, and
+  the line-source fingerprint.
+
+JSON `null` records decode to the core JSON parser's `null` sentinel table;
+objects and arrays are plain Lua tables. Call `source:close()` when finished.
+Closing is idempotent; later methods raise a closed-source error.
