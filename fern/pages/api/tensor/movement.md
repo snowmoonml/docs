@@ -5,6 +5,8 @@ title: "Tensor movement and indexing"
 ```lua
 sm.roll(input, shift, axis)
 sm.flip(input, axes)
+sm.fliplr(input)
+sm.flipud(input)
 sm.index_select(input, axis, indices)
 sm.repeat_interleave(input, repeats, axis)
 sm.meshgrid(first, second, ...)
@@ -12,10 +14,33 @@ sm.tril(input, diagonal)
 sm.triu(input, diagonal)
 sm.masked_select(input, mask)
 sm.searchsorted(sorted_sequence, values, options)
+sm.bucketize(input, boundaries, options)
+sm.rot90(input, k, dims)
+Tensor:rot90(k, dims)
+sm.tril_indices(rows, columns, options)
+sm.triu_indices(rows, columns, options)
+sm.cartesian_prod(...)
+sm.take(input, indices)
+Tensor:take(indices)
+Tensor:bucketize(boundaries, options)
 sm.one_hot(indices, num_classes, options)
 sm.bincount(input, options)
+sm.movedim(input, source, destination)
+sm.moveaxis(input, source, destination)
+sm.swapaxes(input, first, second)
+sm.swapdims(input, first, second)
+sm.tile(input, repeats)
+sm.unbind(input, axis)
+Tensor:tile(repeats)
+Tensor:unbind(axis)
+Tensor:movedim(source, destination)
+Tensor:moveaxis(source, destination)
+Tensor:swapaxes(first, second)
+Tensor:swapdims(first, second)
 Tensor:roll(shift, axis)
 Tensor:flip(axes)
+Tensor:fliplr()
+Tensor:flipud()
 Tensor:index_select(axis, indices)
 Tensor:repeat_interleave(repeats, axis)
 Tensor:tril(diagonal)
@@ -125,3 +150,29 @@ converted to Snowmoon's one-based convention). `tests/ops/movement_test.lua`
 verifies fixture parity, tensor methods, non-contiguous views, integer/bool
 dtypes, zero-repeat shapes, gradients, `sm.jit`, validation, and CPU/CUDA/Modal
 coverage.
+
+`sm.movedim(input, source, destination)` (alias `moveaxis`) moves one or more
+dimensions to destination positions, accepting integer or dense axis arrays.
+`sm.swapaxes(input, first, second)` (alias `swapdims`) swaps two axes. Both
+return differentiable views and support negative one-based axes.
+
+`sm.fliplr(input)` mirrors the final axis; `sm.flipud(input)` mirrors the
+second-to-last axis and requires rank at least two.
+
+
+`sm.tile(input, repeats)` repeats tensor data along each axis; `repeats` is a
+non-negative exact integer applied to all axes or a dense per-axis array.
+`sm.unbind(input, axis)` returns a dense array of slices removing the selected
+axis (default final axis, supporting negative one-based axes).
+
+
+`rot90` rotates by quarter turns in the plane of `dims` (default final two
+axes, negative axes allowed), using transpose and flip composition with
+autograd support. `tril_indices` and `triu_indices` return one-based `{2, n}`
+index tensors with `offset`, `dtype` (`int32`/`int64`), and `device` options.
+`cartesian_prod` accepts one or more 1D tensors sharing dtype/device and returns
+the row-major Cartesian product with shape `{total, count}`.
+
+
+`take` gathers elements from the flattened input using one-based int32/int64
+indices and returns the index tensor's shape, preserving gradients to the input.

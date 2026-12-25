@@ -6,6 +6,7 @@ title: "sm.nn.Linear"
 sm.nn.Linear(input_features, output_features, seed, device, use_bias)
 sm.nn.Linear(input_features, output_features, options)
 layer(input)
+sm.nn.linear(input, weight, bias)
 ```
 
 Applies `input · weightᵀ + bias` along the final axis.

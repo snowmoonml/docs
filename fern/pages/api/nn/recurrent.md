@@ -3,6 +3,8 @@ title: "LSTM and GRU layers and cells"
 ---
 
 ```lua
+sm.nn.RNN(input_features, hidden_features, options)
+sm.nn.RNNCell(input_features, hidden_features, options)
 sm.nn.LSTM(input_features, hidden_features, options)
 sm.nn.LSTMCell(input_features, hidden_features, options)
 sm.nn.GRU(input_features, hidden_features, options)
@@ -44,3 +46,7 @@ local input = sm.randn({ 4, 6, 8 }, sm.random.generator(1))
 local output, hidden, cell = lstm(input)
 assert(output:shape()[3] == 24 and hidden:shape()[1] == 4 and cell:shape()[1] == 4)
 ```
+
+
+`RNN` and `RNNCell` are vanilla tanh recurrent layers with the same bias,
+dtype, stacked, and bidirectional options as LSTM/GRU.

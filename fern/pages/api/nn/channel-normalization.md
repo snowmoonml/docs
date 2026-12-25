@@ -4,8 +4,14 @@ title: "BatchNorm, GroupNorm, and InstanceNorm"
 
 ```lua
 sm.nn.BatchNorm(channels, options)
+sm.nn.BatchNorm1d(channels, options)
+sm.nn.BatchNorm2d(channels, options)
+sm.nn.BatchNorm3d(channels, options)
 sm.nn.GroupNorm(channels, options)
 sm.nn.InstanceNorm(channels, options)
+sm.nn.InstanceNorm1d(channels, options)
+sm.nn.InstanceNorm2d(channels, options)
+sm.nn.InstanceNorm3d(channels, options)
 sm.nn.group_norm(input, options)
 sm.nn.instance_norm(input, options)
 ```
@@ -26,3 +32,8 @@ GroupNorm enables affine parameters by default. InstanceNorm enables
 them with `affine = true`. The functional forms use only supplied
 `weight` and `bias` tensors. Use `epsilon` to change the default of
 `1e-5`.
+
+
+Rank-specific `BatchNorm1d/2d/3d` and `InstanceNorm1d/2d/3d` validate input
+rank before normalization: 1D BatchNorm accepts rank 2 or 3, 2D rank 4, 3D
+rank 5; InstanceNorm1d/2d/3d require rank 3/4/5 respectively.

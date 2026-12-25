@@ -493,3 +493,15 @@ synchronized generation are not bundled. Generation uses tensor operations such 
 concatenation, gather/scatter, sort/top-k, cumsum, and categorical sampling, so
 backend support follows those operators; CPU and CUDA are covered by the engine
 test suite.
+
+
+Sampling options include `temperature`, `top_k`, `top_p`, `typical_p` (in
+`(0, 1]`, default `1`), `min_p` (in `[0, 1)`, default `0`), and `source`.
+Typical and min-p filtering are supported by greedy/beam sampling warpers and
+the Llama/TinyStories CLIs expose `--typical-p`.
+
+
+The Llama and TinyStories generation CLIs accept repeatable `--stop-string TEXT`
+options: generation stops when the decoded generated text (after the prompt)
+contains a stop string, and output is truncated immediately before its first
+occurrence.

@@ -4,7 +4,9 @@ title: "sm.reshape"
 
 ```lua
 sm.reshape(input, shape)
+sm.view(input, shape)
 Tensor:reshape(shape)
+Tensor:view(shape)
 ```
 
 Changes the tensor shape with the same logical element order.
@@ -36,3 +38,6 @@ print(table.concat(packed:reshape({6}):to_table(), ","))
 ```text
 10,40,20,50,30,60
 ```
+
+
+`sm.view` is an alias for `sm.reshape`.

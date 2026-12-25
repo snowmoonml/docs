@@ -4,18 +4,137 @@ title: "Linear algebra and einsum"
 
 ```lua
 sm.einsum(equation, ...)
+sm.eye(rows, columns, options)
+sm.diag(input, offset)
+sm.trace(input)
+sm.outer(input, right)
+sm.dot(input, right)
+sm.cross(input, right, options)
+sm.diag_embed(input, options)
+sm.qr(input, options)
+sm.cholesky(input)
+sm.solve(matrix, right_hand_side)
+sm.inv(matrix)
+sm.det(matrix)
+sm.pinv(matrix, options)
+sm.svd(input, options)
+sm.eigh(input, options)
+sm.lstsq(matrix, right_hand_side, options)
+sm.matrix_rank(input, options)
+sm.cond(input, options)
+sm.svdvals(input, options)
+sm.eigvalsh(input, options)
+sm.orth(input)
+sm.matrix_power(input, exponent)
+sm.matrix_exp(input)
+sm.matrix_norm(input, options)
+sm.vector_norm(input, options)
+sm.cholesky_solve(factor, right_hand_side)
+sm.solve_triangular(matrix, right_hand_side, options)
+sm.cholesky_inverse(factor)
+sm.slogdet(input)
+sm.vander(input, options)
+sm.polar(input)
+Tensor:diag(offset)
+Tensor:trace()
+Tensor:outer(other)
+Tensor:dot(other)
+Tensor:cross(other, options)
+Tensor:diag_embed(options)
+Tensor:diagonal(options)
+Tensor:diagflat(options)
+Tensor:matrix_norm(options)
+Tensor:vector_norm(options)
+Tensor:det()
+Tensor:inv()
+Tensor:solve(right_hand_side)
+Tensor:cholesky()
+Tensor:qr(options)
+Tensor:pinv(options)
+Tensor:lstsq(right_hand_side)
+Tensor:matrix_rank(options)
+Tensor:cond(options)
+Tensor:slogdet()
+Tensor:tensorinv(options)
+Tensor:matrix_power(exponent)
+Tensor:matrix_exp()
+Tensor:polar()
+Tensor:vander(options)
+Tensor:solve_triangular(right_hand_side, options)
+Tensor:cholesky_solve(right_hand_side)
+Tensor:cholesky_inverse()
+Tensor:svd(options)
+Tensor:eigh(options)
+Tensor:svdvals(options)
+Tensor:eigvalsh(options)
+Tensor:orth()
+sm.tensorinv(input, options)
+sm.multi_dot(tensors)
+sm.diagonal(input, options)
+sm.diagflat(input, options)
 sm.linalg.eye(rows, columns, options)
 sm.linalg.trace(input)
 sm.linalg.diag(input, offset)
+sm.linalg.diag_embed(input, options)
+sm.linalg.diagonal(input, options)
+sm.linalg.diagflat(input, options)
 sm.linalg.outer(left, right)
 sm.linalg.dot(left, right)
+sm.linalg.cross(left, right, options)
+sm.linalg.vector_norm(input, options)
+sm.linalg.matrix_norm(input, options)
+sm.linalg.cholesky_inverse(factor)
+sm.linalg.polar(input)
+sm.linalg.vander(input, options)
+sm.linalg.matrix_exp(input)
+sm.linalg.tensorinv(input, options)
+sm.linalg.multi_dot(tensors)
 sm.linalg.cholesky(input)
 sm.linalg.eigh(input, options)
 sm.linalg.svd(input, options)
+sm.linalg.svdvals(input, options)
+sm.linalg.eigvalsh(input, options)
+sm.linalg.orth(input)
+sm.linalg.pinv(input, options)
+sm.linalg.matrix_power(input, exponent)
+sm.linalg.matrix_rank(input, options)
+sm.linalg.cond(input, options)
 sm.linalg.qr(input, options)
+sm.linalg.lstsq(matrix, right_hand_side, options)
 sm.linalg.solve(matrix, right_hand_side)
+sm.linalg.solve_triangular(matrix, right_hand_side, options)
+sm.linalg.cholesky_solve(matrix, right_hand_side)
 sm.linalg.inv(matrix)
 sm.linalg.det(matrix)
+sm.linalg.slogdet(matrix)
+sm.addmm(input, mat1, mat2, options)
+Tensor:addmm(mat1, mat2, options)
+sm.addmv(input, mat, vec, options)
+Tensor:addmv(mat, vec, options)
+sm.addbmm(input, batch1, batch2, options)
+Tensor:addbmm(batch1, batch2, options)
+sm.cdist(x1, x2, options)
+Tensor:cdist(x2, options)
+sm.tensordot(a, b, axes)
+Tensor:tensordot(b, axes)
+sm.addr(input, vec1, vec2, options)
+Tensor:addr(vec1, vec2, options)
+sm.kron(a, b)
+Tensor:kron(b)
+sm.block_diag(tensors)
+sm.inner(a, b)
+Tensor:inner(b)
+sm.ger(a, b)
+Tensor:ger(b)
+sm.mm(a, b)
+Tensor:mm(b)
+sm.mv(matrix, vector)
+Tensor:mv(vector)
+sm.bmm(a, b)
+Tensor:bmm(b)
+sm.linalg.cg(matrix, right_hand_side, options)
+sm.cg(matrix, right_hand_side, options)
+Tensor:cg(right_hand_side, options)
 ```
 
 All operations accept `float32` and `float64` tensors on CPU or CUDA (where
@@ -65,7 +184,16 @@ dimensions raise errors.
   extracts a diagonal or offset diagonal (`offset` defaults to `0`, positive is
   above the main diagonal, negative is below), handling rectangular matrices
   and empty diagonals. Extraction supports autograd and JIT.
-- `sm.linalg.outer(left, right)` forms the 1D outer product `{n, m}`.
+- `sm.linalg.diag_embed(input, options)` embeds a vector `{..., n}` into a
+batched square matrix with optional `offset` (default `0`). `sm.linalg.cross(left, right, options)` computes the 3D cross product along `options.dim` (default last axis; a numeric third argument is also accepted as the axis). `sm.linalg.diagonal(input, options)` extracts the batched trailing-matrix diagonal with optional `offset`; `sm.linalg.diagflat(input, options)` flattens input and embeds it as a diagonal. `sm.linalg.svdvals(input, options)` returns SVD singular values, `sm.linalg.eigvalsh(input, options)` returns symmetric eigenvalues, and `sm.linalg.orth(input)` returns the reduced QR orthonormal basis. `sm.linalg.vector_norm(input, options)` computes `ord = 1 | 2 | math.huge | -math.huge` norms with optional `axis` and `keepdim`. `sm.linalg.matrix_norm(input, options)` computes trailing-matrix `"fro"`, `1`, `-1`, `inf`, or `-inf` norms. `sm.linalg.cholesky_inverse(factor)` returns the inverse of a positive-definite matrix from its lower Cholesky factor. `sm.linalg.polar(input)` returns unitary and Hermitian factors via SVD; `sm.linalg.vander(input, options)` builds Vandermonde matrices; eager `sm.linalg.matrix_exp(input)` computes the matrix exponential.
+`sm.linalg.tensorinv(input, options)` reshapes a tensor by splitting the first
+`ind` dimensions (default `2`) from the rest, inverts the resulting square
+matrix, and returns the inverse with tail dimensions first. `options` accepts
+`{ ind = n }` or a numeric shorthand and supports float32/float64 differences and
+autograd through tensor reshaping. `sm.linalg.multi_dot(tensors)` multiplies
+two or more matching two-dimensional matrices using optimal matrix-chain
+parenthesization, preserving device/dtype and autograd.
+`sm.linalg.outer(left, right)` forms the 1D outer product `{n, m}`.
 - `sm.linalg.dot(left, right)` returns the 1D dot product scalar.
 
 `outer` and `dot` require 1D tensors of matching device and dtype and support
@@ -109,12 +237,49 @@ or replay. Rank-deficient and zero matrices receive an orthonormal
 completion for zero singular columns so `U * diag(S) * Vh` reconstructs the
 input. It supports autograd and JIT replay; singular vector signs are arbitrary.
 
+`sm.linalg.pinv(input, options)` computes the Moore-Penrose pseudoinverse of
+`{..., m, n}` using the reduced SVD, returning `{..., n, m}`. Singular values
+at or below `rcond * max(S)` are treated as zero; `rcond` defaults to `1e-6`
+for float32 and `1e-12` for float64 and must be positive finite. The options
+also pass `sweeps`/`tol` through to the SVD composition. It supports batched
+leading dimensions, tall/wide/rank-deficient matrices, autograd, and JIT
+replay.
+
+`sm.linalg.matrix_power(input, exponent)` raises a square matrix to an exact
+integer exponent (positive, zero, or negative via `inv`) using binary
+exponentiation while preserving batch dimensions, dtype, autograd, and JIT
+composition.
+
+`sm.linalg.matrix_rank(input, options)` returns an int64 rank tensor using
+SVD singular values above `rcond * max(S)`; `sm.linalg.cond(input, options)`
+returns the 2-norm condition number (infinity for rank-deficient matrices).
+Both support batched leading dimensions, pass `sweeps`/`tol` to the SVD
+composition, and accept dtype-relative default `rcond` (rank only).
+
 `sm.linalg.qr(input, options)` computes a Householder QR decomposition of
 `{..., m, n}`. The default `mode = "reduced"` returns `Q` (`{..., m, k}`) and
 upper-triangular `R` (`{..., k, n}`); `mode = "complete"` returns `Q`
 (`{..., m, m}`) and `R` (`{..., m, n}`). R entries below the diagonal are
 exactly zero. It supports autograd and JIT replay; sign conventions follow
 Householder factorization rather than matching another library bit-for-bit.
+
+`sm.linalg.lstsq(matrix, right_hand_side, options)` returns the minimum-norm
+least-squares solution `pinv(matrix) * right_hand_side` for vector or matrix
+right-hand sides, with matching batch dimensions and pinv options
+(`rcond`/`sweeps`/`tol`).
+
+`sm.linalg.solve_triangular(matrix, right_hand_side, options)` solves a
+triangular system (`upper` defaults `true`; `unitriangular` defaults `false`)
+for vector or matrix right-hand sides with matching batches; eager contiguous
+CPU calls use direct forward/back substitution while transformed/CUDA calls use
+the differentiable inverse-composition path. `sm.linalg.cholesky_solve(matrix,
+right_hand_side)` solves a symmetric positive-definite system using the
+Cholesky factor.
+
+`sm.linalg.slogdet(matrix)` returns `sign` and `log(abs(det))` tensors with the
+matrix batch shape; singular matrices return `sign = 0` and `logabs = -inf`,
+and eager CPU calls use a stable LU path while transformed/CUDA calls use the
+differentiable determinant fallback.
 
 `sm.linalg.solve(matrix, right_hand_side)` solves `matrix * x = right_hand_side`
 using Gaussian elimination with partial pivoting. The matrix has shape
@@ -151,3 +316,63 @@ print(x:get(1), x:get(2), l:get(1, 1), l:get(2, 2), reconstructed:get(2, 2))
 
 See [Tensor creation and methods](/api/tensor) and [Autograd](/api/autograd)
 for the underlying operations.
+
+
+Top-level aliases `sm.qr`, `sm.cholesky`, `sm.solve`, `sm.inv`, `sm.det`,
+`sm.pinv`, `sm.svd`, `sm.eigh`, `sm.lstsq`, `sm.matrix_rank`, `sm.cond`,
+`sm.svdvals`, `sm.eigvalsh`, `sm.orth`, `sm.matrix_power`, `sm.matrix_exp`,
+`sm.matrix_norm`, `sm.vector_norm`, `sm.cholesky_solve`, `sm.solve_triangular`,
+`sm.cholesky_inverse`, `sm.slogdet`, `sm.vander`, `sm.polar`, `sm.tensorinv`,
+`sm.multi_dot`, `sm.diagonal`, and `sm.diagflat` forward to the corresponding
+`sm.linalg` operations.
+
+
+Tensor methods forward to the corresponding linear-algebra helpers with the
+tensor as the first argument.
+
+
+```lua
+sm.addmm(input, mat1, mat2, options)
+Tensor:addmm(mat1, mat2, options)
+sm.addmv(input, mat, vec, options)
+Tensor:addmv(mat, vec, options)
+sm.addbmm(input, batch1, batch2, options)
+Tensor:addbmm(batch1, batch2, options)
+sm.cdist(x1, x2, options)
+Tensor:cdist(x2, options)
+sm.tensordot(a, b, axes)
+Tensor:tensordot(b, axes)
+```
+
+`addmm`, `addmv`, and `addbmm` compute `beta * input + alpha * cream`
+scaled products (`alpha`/`beta` default to `1`) using rank-2 matrices,
+rank-2-by-rank-1 matrix-vector products, and summed rank-3 batched matrix
+products respectively. `cdist` computes pairwise distances over rank-3
+`{batch, rows, features}` tensors with `p` defaulting to `2` (positive finite
+or infinity supported) and promotes BF16 inputs to FP32 before rounding the
+result back. `tensordot` contracts matching axes using an integer suffix/prefix
+count (default `2`) or explicit `{left_axes, right_axes}` arrays, supports
+negative axes, and preserves autograd/BF16 fallback behavior.
+
+
+`addr` adds `beta * input` and `alpha * outer(vec1, vec2)` with rank-1
+vectors and validated finite coefficients. `kron` computes the Kronecker
+product for same-rank tensors, preserving shape products and BF16 rounding.
+
+
+`sm.block_diag(tensors)` assembles a dense array of rank-2 tensors into a
+single block-diagonal matrix using differentiable zero padding and
+concatenation, validating shared dtype/device and allocation bounds.
+
+
+`inner` contracts the final dimensions of two tensors, `ger` computes the outer
+product of rank-1 vectors, and `mm`/`mv`/`bmm` are validated rank-2, rank-2
+by rank-1, and rank-3 batched matrix-product shortcuts.
+
+
+`sm.linalg.cg(matrix, right_hand_side, options)` solves a symmetric
+positive-definite system with eager conjugate gradient iterations, returning
+the solution vector, iteration count, and final residual norm. Options accept
+`max_iterations` (default `max(1, 4*n)`) and `tolerance` (relative residual
+threshold, default `1e-6`). Inputs must be float32/float64 on the same device;
+JIT capture and replay are rejected.

@@ -6,6 +6,14 @@ title: "sm.clamp and sm.clip"
 sm.clamp(input, minimum, maximum)
 Tensor:clamp(minimum, maximum)
 sm.clip(input, minimum, maximum)
+sm.clamp_min(input, minimum)
+sm.clamp_max(input, maximum)
+sm.clip_min(input, minimum)
+sm.clip_max(input, maximum)
+Tensor:clamp_min(minimum)
+Tensor:clamp_max(maximum)
+Tensor:clip_min(minimum)
+Tensor:clip_max(maximum)
 Tensor:clip(minimum, maximum)
 ```
 
@@ -13,7 +21,8 @@ Limits values to an optional lower and upper bound.
 
 ## Parameters
 
-`input` is a floating tensor. `minimum` and `maximum` are numbers or broadcastable tensors; pass `nil` to omit one bound, but at least one bound is required. Numeric bounds must satisfy `minimum <= maximum` and must not be NaN. `clip` is an alias of `clamp`.
+`input` is a floating tensor. `minimum` and `maximum` are numbers or broadcastable tensors; pass `nil` to omit one bound, but at least one bound is required. Numeric bounds must satisfy `minimum <= maximum` and must not be NaN. `clip` is an alias of `clamp`; `clamp_min`/`clamp_max` and
+`clip_min`/`clip_max` require the corresponding single bound.
 
 ## Returns
 

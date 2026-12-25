@@ -4,6 +4,8 @@ title: "sm.div"
 
 ```lua
 sm.div(a, b)
+sm.divide(a, b)
+sm.true_divide(a, b)
 Tensor:div(b)
 ```
 

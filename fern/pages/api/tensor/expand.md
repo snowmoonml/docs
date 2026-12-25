@@ -4,6 +4,7 @@ title: "sm.expand"
 
 ```lua
 sm.expand(input, shape)
+sm.broadcast_to(input, shape)
 Tensor:expand(shape)
 ```
 
@@ -20,3 +21,6 @@ Returns a view with the input dtype and device. Storage and the version counter 
 ## Errors
 
 Writing through an expanded view with overlapping elements raises an error. In backward, gradients sum over the expanded axes.
+
+
+`sm.broadcast_to` is an alias for `sm.expand`.

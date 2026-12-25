@@ -6,6 +6,14 @@ title: "Text metrics"
 sm.metrics.perplexity(options)
 sm.metrics.bleu(options)
 sm.metrics.rouge(options)
+sm.metrics.exact_match(options)
+sm.metrics.word_error_rate(options)
+sm.metrics.character_error_rate(options)
+sm.metrics.wer(options)
+sm.metrics.cer(options)
+sm.metrics.bleu_score(options)
+sm.metrics.rouge_score(options)
+sm.metrics.perplexity_score(options)
 Metric:update(predictions, targets, options)
 Metric:compute()
 Metric:reset()
@@ -131,3 +139,24 @@ bootstrap confidence intervals, no non-ASCII lowercase normalization beyond
 `rouge_score`'s ASCII alphanumeric tokenization, and no corpus micro-aggregation
 beyond segment mean. Remaining M2 scope is classwise calibration/calibration
 averaging.
+
+
+## Exact match, WER, and CER
+
+`sm.metrics.exact_match(options)`, `sm.metrics.word_error_rate(options)`, and
+`sm.metrics.character_error_rate(options)` are streaming text accumulators with
+`update(hypotheses, references)` and `compute()`/`reset()`. They accept dense
+arrays of hypothesis/reference strings with matching lengths and optional
+boolean `lowercase` (default `false`). Exact match reports matched-segment
+fraction; WER computes word-level Levenshtein edits divided by reference words;
+CER computes UTF-8 character-level Levenshtein edits divided by reference
+characters. Empty references with nonzero errors yield `math.huge`; completely
+empty inputs yield `0`.
+
+
+`sm.metrics.wer` and `sm.metrics.cer` are aliases for `word_error_rate` and
+`character_error_rate`, respectively.
+
+
+`bleu_score`, `rouge_score`, and `perplexity_score` are aliases for `bleu`,
+`rouge`, and `perplexity`.

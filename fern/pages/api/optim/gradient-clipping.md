@@ -5,21 +5,35 @@ title: "Gradient clipping"
 ```lua
 sm.optim.clip_grad_norm_(parameters, max_norm)
 sm.optim.clip_by_global_norm(gradients, max_norm)
+sm.optim.clip_grad_value_(parameters, clip_value)
+sm.optim.clip_by_global_value(gradients, clip_value)
+sm.optim.zero_grad(parameters)
+sm.optim.grad_norm(parameters)
 ```
 
 Both functions compute a single L2 norm across the supplied gradients and
 scale them down when it exceeds `max_norm`. Call after accumulating all
 microbatches for the update.
 
+`sm.optim.zero_grad(parameters)` clears `.grad` on a dense array of FP32/BF16
+leaf tensors in eager mode. It validates leaf tensors without modifying
+unrelated objects. `sm.optim.grad_norm(parameters)` computes the same total L2
+gradient norm without modifying gradients or parameters.
+
 ## Parameters
 
-- `parameters` is a dense array of FP32 leaf tensors. `clip_grad_norm_` reads
+- `parameters` is a dense array of FP32 or BF16 leaf tensors. `clip_grad_norm_` reads
   and modifies their `.grad` buffers. It skips missing gradients and counts
   repeated parameter objects once. Active gradients must have separate
   storage from one another and from the supplied parameters.
 - `gradients` is a dense array of FP32 gradient tensors or `false` in skipped
   slots. `clip_by_global_norm` leaves the input tensors intact.
-- `max_norm` is a finite non-negative Lua number.
+- `max_norm` is a finite non-negative Lua number. `clip_grad_value_` and
+  `clip_by_global_value` use `clip_value` as the finite non-negative element
+  bound; the functional form returns a new array preserving `false` slots
+  without mutating input gradients. `clip_grad_value_` clips
+  each element in place to `[-clip_value, clip_value]` (preserving NaN values),
+  returns `nil`, and requires eager execution.
 
 ## Returns
 

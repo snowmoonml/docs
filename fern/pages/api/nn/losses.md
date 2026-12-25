@@ -6,12 +6,48 @@ title: "Regression and KL divergence losses"
 sm.nn.mse_loss(prediction, target, options)
 sm.nn.l1_loss(prediction, target, options)
 sm.nn.huber_loss(prediction, target, options)
+sm.nn.smooth_l1_loss(prediction, target, options)
+sm.nn.margin_ranking_loss(input1, input2, target, options)
+sm.nn.cosine_embedding_loss(input1, input2, target, options)
+sm.nn.soft_margin_loss(prediction, target, options)
+sm.nn.hinge_embedding_loss(prediction, target, options)
+sm.nn.nll_loss(log_probabilities, targets, options)
+sm.nn.poisson_nll_loss(prediction, target, options)
+sm.nn.gaussian_nll_loss(prediction, target, variance, options)
+sm.nn.multilabel_soft_margin_loss(prediction, target, options)
+sm.nn.triplet_margin_loss(anchor, positive, negative, options)
+sm.nn.binary_cross_entropy(predictions, targets, options)
+sm.nn.hinge_loss(predictions, targets, options)
+sm.nn.multi_margin_loss(prediction, target, options)
 sm.nn.kl_div(log_prediction, target, options)
 ```
 
 MSE and L1 calculate squared and absolute errors, respectively. Huber
 uses half the squared error up to `delta`, then extends linearly. The
-default `delta` is 1. Regression inputs must have matching shapes and
+default `delta` is 1. Smooth L1 uses beta-scaled quadratic scoring below
+`beta` and linear scoring above it; `beta` defaults to `1`. Margin ranking
+computes `max(0, margin - target * (input1 - input2))` with matching tensor
+shapes; `margin` defaults to `0`. Cosine embedding compares trailing features
+against a leading-shape target of `1` or `-1` using cosine similarity, optional
+`margin` (default `0`), and `epsilon` (default `1e-8`). Soft margin computes
+`softplus(-prediction * target)`. Hinge embedding computes `prediction` for
+target `1` and `max(0, margin - prediction)` for target `-1`; `margin` defaults
+to `1`. All support matching-shape FP32/BF16 inputs and the standard reduction
+options. Negative log-likelihood accepts integer targets matching leading
+dimensions with configurable class `axis` (default final), `ignore_index`, and
+reduction; inputs are assumed to already be log probabilities. Poisson NLL
+supports `log_input` (default `true`), `full` (default `false`), and positive
+`eps` (default `1e-8`), requiring non-negative targets. Gaussian NLL takes a
+matching `variance` tensor clamped below by `eps` (default `1e-6`), optional
+`full` (default `false`) adding the Gaussian normalizing constant, and standard
+reductions. Multilabel soft margin computes the class-averaged sigmoid
+cross-entropy over target values, optionally selecting a class `axis` and
+standard reduction. Triplet margin compares final-axis Lp distances with
+`max(0, margin + d(anchor, positive) - d(anchor, negative))`, supporting
+`p = 1 | 2 | math.huge`, `margin` (default `1`), positive `epsilon` (default
+`1e-6`), and standard reductions. Multi-margin loss operates on trailing
+classes with integer targets, summing `max(0, margin - x[y] + x[j])^p` over
+non-target classes and dividing by the class count; `p` is `1` or `2`. Regression inputs must have matching shapes and
 use FP32 or BF16. Computation returns FP32.
 
 KL divergence measures the target distribution relative to the prediction.
@@ -24,3 +60,9 @@ Use `reduction = "mean"` (default), `"sum"`, `"none"`, or `"parts"`.
 Regression means count elements. KL means count distributions after
 reducing the class axis. `"parts"` returns a loss sum and count for
 [gradient accumulation](/api/optim/accumulate-gradients).
+
+
+Binary cross-entropy accepts probabilities/target values with clamped
+`epsilon` (default `1e-7`), optional `weight`/`pos_weight`, and standard
+reductions. Hinge loss computes `max(0, margin - target * prediction)` with
+configurable non-negative `margin`.

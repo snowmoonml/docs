@@ -4,6 +4,7 @@ title: "sm.neg"
 
 ```lua
 sm.neg(x)
+sm.negative(x)
 Tensor:neg()
 ```
 

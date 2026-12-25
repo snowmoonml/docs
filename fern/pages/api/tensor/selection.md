@@ -4,6 +4,7 @@ title: "Minimum, index selection, and cumulative sum"
 
 ```lua
 sm.min(input, axes, keepdim)
+sm.amin(input, axes, keepdim)
 Tensor:min(axes, keepdim)
 sm.argmin(input, axis, keepdim, dtype)
 Tensor:argmin(axis, keepdim, dtype)
@@ -11,6 +12,9 @@ sm.cumsum(input, axis, dtype)
 Tensor:cumsum(axis, dtype)
 sm.nonzero(input, options)
 Tensor:nonzero(options)
+sm.argwhere(input, options)
+Tensor:argwhere(options)
+sm.isin(elements, test_elements)
 ```
 
 | Operation | Parameters and result |
@@ -29,3 +33,7 @@ print(ids:argmin():get(), ids:cumsum():get(3))
 ```text
 2LL	6LL
 ```
+
+
+`sm.isin` returns a boolean tensor of the same shape as `elements`, indicating
+whether each element equals any flattened element of `test_elements`.

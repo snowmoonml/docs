@@ -6,6 +6,8 @@ title: "sm.nn.softmax"
 sm.nn.softmax(input, axis)
 sm.nn.Softmax(axis)
 sm.nn.LogSoftmax(axis)
+sm.nn.Softmax2d()
+sm.nn.LogSoftmax2d()
 ```
 
 Normalizes exponential values along an axis.
@@ -25,3 +27,10 @@ wrappers; omit `axis` to use the last dimension.
 ## Errors
 
 Raises if the reduction axis is empty.
+
+
+## `sm.nn.Softmax2d()` and `sm.nn.LogSoftmax2d()`
+
+Parameter-free spatial normalization modules for channels-last
+`{..., height, width, channels}` tensors. They apply softmax or log-softmax along
+the final channel axis and require at least three dimensions.

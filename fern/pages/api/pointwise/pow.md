@@ -4,6 +4,7 @@ title: "sm.pow"
 
 ```lua
 sm.pow(a, b)
+sm.power(a, b)
 Tensor:pow(b)
 ```
 

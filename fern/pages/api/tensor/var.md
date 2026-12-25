@@ -4,6 +4,8 @@ title: "sm.var"
 
 ```lua
 sm.var(input, axis, keepdim, correction)
+sm.var_mean(input, axis, keepdim, correction)
+Tensor:var_mean(axis, keepdim, correction)
 Tensor:var(axis, keepdim, correction)
 ```
 
@@ -30,3 +32,6 @@ local x = sm.tensor({ 1, 3 })
 print(x:var():get())                  -- 1
 print(x:var(nil, false, 1):get())     -- 2
 ```
+
+
+`var_mean` returns `(variance, mean)` using the same arguments.

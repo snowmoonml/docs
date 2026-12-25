@@ -8,9 +8,88 @@ sm.metrics.iou(options)
 sm.metrics.precision(options)
 sm.metrics.recall(options)
 sm.metrics.f1(options)
+sm.metrics.accuracy_score(options)
+sm.metrics.precision_score(options)
+sm.metrics.recall_score(options)
+sm.metrics.f1_score(options)
+sm.metrics.iou_score(options)
+sm.metrics.balanced_accuracy_score(options)
+sm.metrics.roc_auc_score(options)
+sm.metrics.average_precision_score(options)
+sm.metrics.top_k_accuracy(options)
+sm.metrics.top_k_accuracy_score(options)
+sm.metrics.sensitivity(options)
+sm.metrics.matthews_corrcoef_score(options)
+sm.metrics.calibration_error_score(options)
+sm.metrics.specificity(options)
+sm.metrics.specificity_score(options)
+sm.metrics.negative_predictive_value(options)
+sm.metrics.npv(options)
+sm.metrics.false_positive_rate(options)
+sm.metrics.fpr(options)
+sm.metrics.tpr(options)
+sm.metrics.false_negative_rate(options)
+sm.metrics.fnr(options)
+sm.metrics.ppv(options)
+sm.metrics.positive_predictive_value(options)
+sm.metrics.tnr(options)
+sm.metrics.true_negative_rate(options)
+sm.metrics.true_positive_rate(options)
+sm.metrics.true_positive_rate_score(options)
+sm.metrics.true_negative_rate_score(options)
+sm.metrics.sensitivity_score(options)
+sm.metrics.false_positive_rate_score(options)
+sm.metrics.false_negative_rate_score(options)
+sm.metrics.negative_predictive_value_score(options)
+sm.metrics.fbeta(options)
+sm.metrics.fbeta_score(options)
+sm.metrics.false_discovery_rate(options)
+sm.metrics.fdr(options)
+sm.metrics.fdr_score(options)
+sm.metrics.false_omission_rate(options)
+sm.metrics.fom(options)
 Metric:update(predictions, targets, options)
 Metric:compute()
 Metric:reset()
+sm.metrics.cohen_kappa(options)
+sm.metrics.cohen_kappa_score(options)
+sm.metrics.brier_score(options)
+sm.metrics.brier_score_loss(options)
+sm.metrics.log_loss(options)
+sm.metrics.log_loss_score(options)
+sm.metrics.mean_absolute_error(options)
+sm.metrics.mae(options)
+sm.metrics.mean_squared_error(options)
+sm.metrics.mse(options)
+sm.metrics.root_mean_squared_error(options)
+sm.metrics.rmse(options)
+sm.metrics.r2_score(options)
+sm.metrics.r2(options)
+sm.metrics.mean_absolute_percentage_error(options)
+sm.metrics.mape(options)
+sm.metrics.explained_variance_score(options)
+sm.metrics.evs(options)
+sm.metrics.median_absolute_error(options)
+sm.metrics.medae(options)
+sm.metrics.mean_squared_log_error(options)
+sm.metrics.msle(options)
+sm.metrics.root_mean_squared_log_error(options)
+sm.metrics.rmsle(options)
+sm.metrics.max_error(options)
+sm.metrics.maxerr(options)
+sm.metrics.hamming_loss(options)
+sm.metrics.hamming_error(options)
+sm.metrics.error_rate(options)
+sm.metrics.misclassification_rate(options)
+sm.metrics.zero_one_loss(options)
+sm.metrics.multilabel_hamming(options)
+sm.metrics.dice(options)
+sm.metrics.dice_score(options)
+sm.metrics.dice_coefficient(options)
+sm.metrics.jaccard(options)
+sm.metrics.jaccard_score(options)
+sm.metrics.jaccard_index(options)
+sm.metrics.precision_recall_fscore_support(options)
 ```
 
 Each constructor returns an accumulator. `update` merges a batch's counts into
@@ -97,3 +176,92 @@ print(f1:compute())
 0.5
 0.3
 ```
+
+
+Scikit-style aliases `accuracy_score`, `precision_score`, `recall_score`,
+`f1_score`, `iou_score`, `balanced_accuracy_score`, `roc_auc_score`, and
+`average_precision_score` forward to the corresponding metric constructors.
+
+
+`sm.metrics.top_k_accuracy(options)` requires a `top_k` option and forwards to
+`accuracy` with that top-k configuration.
+
+
+`sm.metrics.top_k_accuracy_score` is an alias of `top_k_accuracy`.
+
+
+`sm.metrics.sensitivity` is an alias for `recall`.
+
+
+`matthews_corrcoef_score` and `calibration_error_score` alias
+`matthews_corrcoef` and `calibration_error`.
+
+
+`specificity`, `negative_predictive_value`, and `false_positive_rate` are
+per-class classification metrics supporting macro/micro/none averaging and
+standard options. Aliases: `specificity_score`, `npv`, `fpr`, and `tpr`
+(alias for recall).
+
+
+`false_negative_rate` is FN/(FN+TP) per class with macro/micro/none averaging.
+Aliases: `fnr`, `ppv`/`positive_predictive_value` (precision), and
+`tnr`/`true_negative_rate` (specificity).
+
+
+`fbeta` supports positive `beta` and macro/micro/none averaging;
+`false_discovery_rate` is FP/(FP+TP) and `false_omission_rate` is
+FN/(FN+TN). Aliases: `fbeta_score`, `fdr`, `fdr_score`, and `fom`.
+
+
+`cohen_kappa(options)` is a streaming Cohen's kappa agreement metric backed by
+the confusion matrix; options accept `num_classes` (required), `axis`, and
+`ignore_index`, and updates accept the same prediction/target forms as
+`confusion_matrix`. `cohen_kappa_score` is an alias.
+
+
+`brier_score(options)` and `log_loss(options)` are streaming probabilistic
+metrics requiring `num_classes`; options support `axis`, `ignore_index`,
+`from_logits`, and `epsilon` (log loss, default `1e-15`). Updates accept
+floating probabilities/logits with a class axis and integer targets, plus
+`mask` and `sample_weight`. Brier averages squared error over active samples
+and classes; log loss averages negative log-probability of the target class.
+`brier_score_loss` and `log_loss_score` are aliases.
+
+
+Regression metrics are streaming accumulators over numeric prediction/target
+tensors of matching shape and device, with update-level `mask` and
+`sample_weight` support. `mean_absolute_error` (`mae`),
+`mean_squared_error` (`mse`), `root_mean_squared_error` (`rmse`), `r2_score`
+(`r2`), and `mean_absolute_percentage_error` (`mape`) return zero for empty
+selections and reject non-finite values; MAPE requires nonzero targets.
+
+
+Additional streaming regression metrics: `explained_variance_score` (`evs`),
+`median_absolute_error` (`medae`, weighted median of absolute errors),
+`mean_squared_log_error` (`msle`, requiring predictions/targets `> -1`),
+`root_mean_squared_log_error` (`rmsle`), and `max_error` (`maxerr`).
+
+
+Single-label classification error metrics: `hamming_loss`, `hamming_error`,
+`error_rate`, `misclassification_rate`, and `zero_one_loss` are aliases for
+`1 - accuracy` with the same num_classes/axis/ignore_index/top_k, mask, and
+sample-weight behavior as `accuracy`.
+
+
+`hamming_loss` (and its `hamming_error`, `error_rate`,
+`misclassification_rate`, `zero_one_loss` aliases) dispatches to single-label
+classification error when `num_classes` is provided, or to multi-label
+indicator/probability Hamming loss when `num_labels` is provided
+(`average` defaults to `micro` in the multi-label case).
+`multilabel_hamming` is an explicit multi-label alias.
+
+
+`dice`, `dice_score`, and `dice_coefficient` alias `f1`; `jaccard`,
+`jaccard_score`, and `jaccard_index` alias `iou`.
+
+
+`precision_recall_fscore_support(options)` returns a streaming classifier
+metric whose `compute()` returns `precision, recall, f1, support` arrays for
+`average = "none"` (default) or scalar precision/recall/f1 for `"micro"`,
+`"macro"`, or `"weighted"`. It supports `num_classes`, `axis`, `ignore_index`,
+`labels`, masks, sample weights, logits, and integer predictions.

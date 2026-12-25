@@ -4,6 +4,7 @@ title: "sm.sub"
 
 ```lua
 sm.sub(a, b)
+sm.subtract(a, b)
 Tensor:sub(b)
 ```
 
@@ -16,3 +17,6 @@ Elementwise difference `a - b`.
 ## Returns
 
 A new FP32 tensor with the broadcast shape. See [sub_](/api/pointwise/sub-inplace) for the in-place form.
+
+
+`sm.subtract` is an alias for `sm.sub`.

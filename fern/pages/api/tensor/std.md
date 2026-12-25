@@ -4,6 +4,8 @@ title: "sm.std"
 
 ```lua
 sm.std(input, axis, keepdim, correction)
+sm.std_mean(input, axis, keepdim, correction)
+Tensor:std_mean(axis, keepdim, correction)
 Tensor:std(axis, keepdim, correction)
 ```
 
@@ -21,3 +23,6 @@ local x = sm.tensor({ 1, 3, 2, 6 }, { 2, 2 })
 local rows = x:std(2)
 print(rows:get(1), rows:get(2)) -- 1  2
 ```
+
+
+`std_mean` returns `(std, mean)` using the same arguments.

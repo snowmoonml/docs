@@ -26,7 +26,9 @@ an evaluation-mode module or a forward function and fixed-shape example
 tensors. Options include `input_names`, `output_names`, and
 `overwrite = true`. Supported floating dtypes are `float32`, `float64`,
 `float16`, and `bfloat16`, alongside `int32`, `int64`, and `bool` storage.
-The lowering covers elementwise arithmetic/activations, comparisons/`where`,
+The lowering covers elementwise arithmetic/activations (including `sin`, `cos`,
+`tan`, inverse/hyperbolic trig ops, `erfc`, `exp2`, and NaN-aware
+`fmax`/`fmin` via `IsNaN`+`Max`/`Min`+`Where`), comparisons/`where`,
 casts, views/transposes/reshape/expand/unsqueeze/select/slice/concat/stack,
 gather/embedding lookups, reductions, softmax, `Pad` (constant fill), `CumSum`,
 and SiLU. Consequently C2 composites such as `tril`/`triu`, `roll`, `flip`,

@@ -4,6 +4,7 @@ title: "sm.abs"
 
 ```lua
 sm.abs(x)
+sm.absolute(x)
 Tensor:abs()
 ```
 

@@ -4,6 +4,7 @@ title: "sm.nn.AvgPool2d"
 
 ```lua
 sm.nn.AvgPool2d(kernel, options)
+sm.nn.avg_pool2d(input, kernel, options)
 ```
 
 Constructs a channels-last spatial average pooling layer.

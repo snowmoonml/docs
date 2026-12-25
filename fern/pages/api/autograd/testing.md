@@ -7,6 +7,9 @@ sm.testing.opcheck(operator, inputs, options)
 sm.testing.gradcheck(fn, inputs, options)
 sm.testing.profile(fn, ...)
 sm.testing.profile_cuda(fn, ...)
+sm.testing.allclose(actual, expected, options)
+sm.allclose(actual, expected, options)
+Tensor:allclose(other, options)
 ```
 
 The operator and gradient helpers return `true` on success and raise on
@@ -83,3 +86,8 @@ the timeline. Event-recording overhead makes very small
 kernels appear larger; use it to compare relative GPU costs and nested op
 shares, not as a grader threshold. Nested profiling and capture/replay are
 rejected.
+
+
+`allclose` compares two CPU/GPU tensors with finite non-negative `rtol`
+(default `1e-5`) and `atol` (default `1e-8`), requiring matching shapes and
+handling NaNs as equal only when both values are NaN.

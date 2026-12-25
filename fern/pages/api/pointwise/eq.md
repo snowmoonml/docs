@@ -4,6 +4,7 @@ title: "sm.eq"
 
 ```lua
 sm.eq(a, b)
+sm.equal(a, b)
 Tensor:eq(b)
 ```
 
@@ -16,3 +17,6 @@ Elementwise equality.
 ## Returns
 
 A floating mask tensor of 0 and 1 values (same floating dtype as the operands, or float64/float32 after integer/boolean conversion). Comparison outputs carry no gradient to their inputs.
+
+
+`sm.equal` is an alias for `sm.eq`.

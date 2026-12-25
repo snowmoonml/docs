@@ -4,6 +4,12 @@ title: "sm.concat"
 
 ```lua
 sm.concat(tensors, axis, options)
+sm.cat(tensors, axis, options)
+sm.concatenate(tensors, axis, options)
+sm.vstack(tensors, options)
+sm.hstack(tensors, options)
+sm.row_stack(tensors, options)
+sm.column_stack(tensors, options)
 ```
 
 Joins a nonempty list of tensors along an existing 1-based axis.
@@ -33,3 +39,16 @@ local floats = sm.tensor({1.5, 2.5})
 local joined = sm.concat({integers, floats}, 1)
 print(joined:get(1), joined:get(4)) -- 3  2.5
 ```
+
+
+`sm.cat` is an alias for `sm.concat`.
+
+
+`sm.vstack` stacks 1D tensors as rows and concatenates higher-rank tensors along
+the first axis. `sm.hstack` concatenates 1D tensors along their only axis and
+higher-rank tensors along the second axis.
+
+
+`sm.row_stack` aliases `sm.vstack`. `sm.column_stack` stacks 1D tensors as
+columns in a 2D tensor and concatenates higher-rank tensors along the second
+axis.

@@ -6,6 +6,7 @@ title: "sm.nn.Embedding"
 sm.nn.Embedding(classes, width, seed, device, options)
 sm.nn.Embedding(classes, width, options)
 layer(indices)
+sm.nn.embedding(indices, weight, options)
 ```
 
 Looks up one learned row per index.
@@ -14,6 +15,8 @@ Looks up one learned row per index.
 
 `classes` and `width` are positive integers. When omitted, `seed` uses Lua's `math.random` and `device` defaults to `"cpu"`. `options.padding_index = 0` enables zero padding. Forward takes an `int32` or `int64` tensor of IDs on the weight device. Use [sm.indices](/api/tensor/indices) to construct it.
 
+`sm.nn.embedding(indices, weight, options)` is the functional form over a
+supplied `{classes, width}` weight and optional `padding_index = 0`.
 The three-argument form accepts `seed`, `device`, `padding_index`, and `weight`. A supplied weight must be an FP32 leaf tensor of shape `{classes, width}`. The layer registers that exact tensor and preserves its gradient tracking. Device defaults to the supplied weight's device.
 
 ## Returns

@@ -5,7 +5,10 @@ title: "sm.nn.silu"
 ```lua
 sm.nn.silu(input)
 sm.nn.swiglu(gate, up)
+sm.nn.SwiGLU()
 sm.nn.SiLU()
+sm.nn.swish(input)
+sm.nn.Swish()
 ```
 
 Applies the sigmoid linear unit, `x * sigmoid(x)`, elementwise. SiLU is also called Swish with a coefficient of one. `sm.nn.SiLU()` wraps it in a parameter-free module.
@@ -29,8 +32,19 @@ print(string.format("%.3f %.3f %.3f", activated:get(1), activated:get(2), activa
 ## `sm.nn.swiglu(gate, up)`
 
 Computes the SwiGLU activation, `silu(gate) * up`, for matching tensor shapes and
-devices. On contiguous eager float32 CUDA inputs (or BF16 inputs under explicit
-`sm.autocast({ activations = "bfloat16" })` storage) it uses a fused
-forward/backward kernel that computes both gate and up gradients in one launch
-with FP32 gradients; other devices, dtypes, layouts, transforms, and
-capture/replay fall back to the composition `sm.nn.silu(gate) * up`.
+devices. On contiguous eager float32 CPU or CUDA inputs (and CUDA BF16 inputs under
+explicit `sm.autocast({ activations = "bfloat16" })` storage) it uses a fused
+forward/backward path that computes both gate and up gradients with FP32
+gradients; other devices, dtypes, layouts, transforms, and capture/replay fall
+back to the composition `sm.nn.silu(gate) * up`.
+
+
+## `sm.nn.SwiGLU()`
+
+Callable two-input module returning `sm.nn.swiglu(gate, up)`. It accepts
+matching gate/up tensors and preserves autograd, dtype, and device behavior of
+the functional helper.
+
+
+`sm.nn.swish` is an alias for `sm.nn.silu`; `sm.nn.Swish()` returns the same
+parameter-free module as `sm.nn.SiLU()`.

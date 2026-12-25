@@ -4,6 +4,9 @@ title: "sm.max"
 
 ```lua
 sm.max(input, axis, keepdim)
+sm.amax(input, axis, keepdim)
+sm.aminmax(input, axis, keepdim)
+Tensor:aminmax(axis, keepdim)
 Tensor:max(axis, keepdim)
 ```
 
@@ -37,3 +40,6 @@ print(("%g %g %g"):format(x.grad:get(1), x.grad:get(2), x.grad:get(3)))
 ```text
 0.5 0 0.5
 ```
+
+
+`aminmax` returns `(min_value, max_value)` reductions for the same axes.

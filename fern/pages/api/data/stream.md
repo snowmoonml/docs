@@ -4,9 +4,40 @@ title: "Checkpointable streams"
 
 ```lua
 local source = sm.data.lines("records.txt")
+local combined = sm.data.chain(source, source)
+local combined_alias = sm.data.concat(source, source)
+local paired = sm.data.zip(source, sm.data.range(1, 100))
+local round_robin = sm.data.interleave(source, sm.data.range(1, 100))
+local repeated_each = sm.data.repeat_each(source, { times = 2 })
+local windowed = sm.data.window(source, { size = 3, stride = 1 })
+local expanded = sm.data.flat_map(source, { map_id = "expand-v1", map = function(record) return { record } end })
+local numbered = sm.data.enumerate(source)
+local json_array = sm.data.json("records.json")
 local jsonl = sm.data.jsonl("records.jsonl")
 local csv = sm.data.csv("records.csv", { header = true })
 local shard = sm.data.shard(jsonl, { index = 1, count = 2 })
+local shuffled = sm.data.shuffle(source, { capacity = 8, seed = 42 })
+local sliced = sm.data.slice(source, { offset = 2, limit = 5 })
+local tokenizer = sm.tokenizer.from_pretrained("tokenizer-dir")
+local tokenized = sm.data.tokenized(source, { tokenizer = tokenizer, max_length = 128 })
+local mapped = sm.data.map(source, { map_id = "decode-v1", map = function(record) return record end })
+local filtered = sm.data.filter(source, { filter_id = "nonempty-v1", predicate = function(record) return record ~= "" end })
+local array_source = sm.data.array({ "a", "b", "c" }, { fingerprint = "fixture-v1" })
+local numbers = sm.data.range(1, 10, 2)
+local tabular = sm.data.tsv("records.tsv", { header = true })
+local cycled = sm.data.cycle(source, { times = 2 })
+local taken = sm.data.take(source, 100)
+local limited = sm.data.limit(source, 100)
+local skipped = sm.data.skip(source, 10)
+local filtered_mapped = sm.data.filter_map(source, {
+    filter_id = "nonempty-v1", predicate = function(record) return record ~= "" end,
+    map_id = "decode-v1", map = function(record) return record end,
+})
+local padded = sm.data.pad_sequence({ sm.tensor({ 1, 2 }), sm.tensor({ 3 }) }, { padding_value = 0 })
+local packed, packed_document_ids = sm.data.pack_sequences({ sm.tensor({ 1, 2 }), sm.tensor({ 3, 4 }) }, {
+    length = 3, separator = 0, padding_value = 0, return_document_ids = true,
+})
+local document_mask = sm.data.document_mask(packed_document_ids)
 local loader = sm.data.stream(source, { batch_size = 32 })
 local records = loader()
 sm.checkpoint.save("run.chk", { data = loader, model = model, optimizer = optimizer })
@@ -27,6 +58,10 @@ and returns `nil` at EOF.
 - `collate(records)` can return one or more values, such as inputs and
   targets on CUDA. Its first result must be non-nil. Give the collation
   recipe a nonempty `collate_id` so restore can check for changes.
+- `map(record)` transforms each non-EOF record before collation; give it a
+  nonempty `map_id`. The transform must be pure and return a non-nil item.
+  Mapping errors roll back the batch, and the derived fingerprint includes
+  the mapping ID so restore rejects changed transforms.
 
 Custom sources implement `source:initial_cursor()`,
 `source:read(cursor)`, and `source:fingerprint()`. Each read returns a
@@ -52,6 +87,11 @@ Opening a file computes a content fingerprint in bounded memory. An
 identical relocated file can resume. Pass `options.fingerprint` if you
 already have a verified immutable content identity and want to skip
 scanning the file. Keep the underlying file immutable while it is open.
+Pass `skip_blank = true` to skip empty lines, `max_line_bytes` to reject
+overlong physical lines, and `strip_cr = true` to remove trailing `\r`
+characters (fingerprint settings). JSONL and CSV sources
+also support both options; multiline quoted CSV fields preserve their embedded
+blank lines.
 
 ## `sm.data.jsonl(path, options)`
 
@@ -88,6 +128,10 @@ byte offset.
   through to the underlying line source.
 - The derived fingerprint includes delimiter/quote byte codes, header mode, and
   the line-source fingerprint.
+- `max_columns` optionally caps the number of parsed fields per record;
+  `skip_blank`, `max_line_bytes`, `comment`, and `trim_whitespace = true`
+  (trims spaces/tabs around unquoted fields, preserving quoted fields) are also
+  supported.
 
 Cursors before the header and malformed records are rejected. `close()` is
 idempotent; later operations raise a closed-source error. Sources compose with
@@ -108,3 +152,252 @@ restoring a checkpoint in a different shard is rejected. `read()` skips
 non-owned records using the wrapped source cursor; malformed wrapped records
 still propagate. `close()` is idempotent and closes the wrapped source when it
 provides `close()`.
+
+## `sm.data.tokenized(source, options)`
+
+Wraps a checkpointable source whose records are strings and yields 1D token-ID
+tensors from `tokenizer:encode(record)`.
+
+- `tokenizer` must implement `encode(text)` returning an integer array and
+  `state_dict()` returning a plain table.
+- `max_length` optionally truncates longer token sequences and must be a
+  positive exact integer; truncation is applied after special tokens.
+- `dtype` defaults to `"int64"` and may be `"int32"` or `"int64"`.
+- `bos_id`/`eos_id` optionally prepend/append non-negative exact integer token
+  IDs; they participate in the fingerprint.
+- `skip_long = true` (requires `max_length`) skips entire source records whose
+  token count after special-token insertion exceeds `max_length`.
+- `skip_empty = true` skips records whose token count (after special-token
+  insertion) is zero.
+- `truncation_side = "left"` keeps the final `max_length` tokens (default
+  `"right"` keeps the prefix).
+- Cursor state delegates to the wrapped source cursor; the derived fingerprint
+  includes the tokenizer state digest, dtype, max length, and wrapped source
+  fingerprint so checkpoints reject changed tokenizers or settings.
+- `close()` is idempotent and closes the wrapped source when it provides
+  `close()`.
+
+## `sm.data.map(source, options)`
+
+Wraps any checkpointable record source with a pure per-record transform.
+
+- `map(record)` must return a non-nil mapped record; `map_id` must be a
+  nonempty string identifying the transform recipe.
+- Transform errors propagate and preserve stream rollback semantics; cursor
+  delegates to the wrapped source and the derived fingerprint includes
+  `map_id` plus the wrapped source fingerprint.
+- `close()` is idempotent and closes the wrapped source when it provides
+  `close()`.
+
+## `sm.data.range(first, stop, step)`
+
+Creates a sequential numeric range source with exclusive `stop` and optional
+nonzero `step` (default `1`). Cursor is the integer element offset; validation
+rejects out-of-range or non-integer cursors. The fingerprint records
+`first`/`stop`/`step`/`count`; `close()` is idempotent.
+
+## `sm.data.filter(source, options)`
+
+Wraps a checkpointable record source and emits only records for which
+`predicate(record)` returns `true`.
+
+- `predicate` must return a boolean and `filter_id` must be a nonempty string.
+- Cursor delegates to the wrapped source; predicate errors/validation preserve
+  stream rollback, and the derived fingerprint includes `filter_id` and the
+  wrapped source fingerprint.
+- `close()` is idempotent and delegates when available.
+
+## `sm.data.array(values, options)`
+
+Copies a dense in-memory Lua array into a checkpointable sequential source.
+
+- `options.fingerprint` identifies the immutable array content; when omitted,
+  a deterministic digest is derived for plain string/number/boolean/table data
+  (pass an explicit fingerprint for arbitrary values).
+- Cursor is the integer offset into the copied array; validation rejects
+  out-of-range or non-integer offsets. `close()` is idempotent.
+
+## `sm.data.slice(source, options)`
+
+Wraps any checkpointable record source with offset/limit slicing.
+
+- `offset` defaults to `0` and skips that many leading records.
+- `limit` defaults to `nil` (all remaining records) and must be a non-negative
+  exact integer when provided.
+- Cursor state stores the wrapped source cursor, skipped count, and emitted
+  count; validation rejects inconsistent state, and the derived fingerprint
+  includes `offset`, `limit`, and the wrapped source fingerprint.
+- `close()` is idempotent and closes the wrapped source when it provides
+  `close()`.
+
+## `sm.data.shuffle(source, options)`
+
+Wraps any checkpointable record source in a bounded deterministic shuffle
+buffer and exposes the same source interface (`fingerprint()`,
+`initial_cursor()`, `read()`, `validate_cursor()`, and `close()`).
+
+- `capacity` defaults to `1024` and must be a positive integer; `capacity = 1`
+  preserves source order.
+- `seed` defaults to `1` and must be an integer in `[1, 2147483646]`.
+- Each cursor stores the pending buffered records, wrapped source cursor,
+  exhausted flag, and PRNG state so saved streams resume exact output ordering.
+  Buffered records and cursors must be plain checkpoint data (finite numbers,
+  strings, booleans, or plain tables).
+- The fingerprint includes `capacity`, `seed`, and the wrapped source
+  fingerprint, so restore rejects changed shuffle settings or sources.
+- `close()` is idempotent and closes the wrapped source when it provides
+  `close()`.
+
+## `sm.data.pad_sequence(sequences, options)`
+
+Pads a nonempty dense array of tensors along a variable batch/first dimension
+and stacks them into a batch-first tensor. Sequence tensors must share rank,
+dtype, device, and trailing dimensions; rank-one sequences are accepted, and
+empty leading lengths are preserved. `padding_value` defaults to `0` and must
+be a valid scalar for the sequence dtype. Padding is performed under no-grad
+and returns a new detached tensor; the input values and gradients are not
+modified. `padding_side` may be `"left"` or `"right"` (default right), and
+`pad_to_multiple_of` rounds the padded length up to a positive multiple,
+`return_lengths = true` additionally returns an int64 `{count}` length tensor,
+and `return_mask = true` returns a bool `{count, max_length}` valid-token mask
+(true for real tokens). With both enabled the return order is output, lengths, mask.
+
+## `sm.data.pack_sequences(sequences, options)`
+
+Packs a dense array of 1D same-dtype/device tensors into a flat token stream and
+splits it into batch-first rows of fixed `length`. A scalar `separator` is
+inserted between nonempty sequences when provided. The final partial row is
+padded with `padding_value` (default `0`) unless `drop_last = true`. Empty
+sequences contribute no separator or values; an all-empty input returns shape
+`{0, length}`. Output is detached under no-grad and input tensors are not
+modified. `return_lengths = true` additionally returns an int64 `{rows}` valid-token
+count tensor, and `return_mask = true` returns a bool `{rows, length}` valid-token
+mask (true for non-padding slots). `return_document_ids = true` additionally
+returns an int64 `{rows, length}` tensor with one-based document IDs for each
+nonempty input sequence in input order and `0` for padding slots; empty
+sequences do not consume an ID, and an inserted separator belongs to the
+preceding document (EOS-style boundary). Requested optional results are
+returned in the order output, lengths, mask, document IDs. With all options
+enabled the return order is output, lengths, mask, document IDs.
+
+## `sm.data.document_mask(document_ids, options)`
+
+Builds an intra-document attention mask from an int32 or int64 tensor of
+non-negative exact document IDs with shape `{time}` or `{batch, time}`. ID `0`
+denotes padding or a non-document slot and blocks every pair involving that
+position. Same nonzero document IDs are allowed; `causal = true` (the default)
+additionally allows only keys at or before each query position, while
+`causal = false` allows bidirectional attention within each document. Returns a
+float32 mask on the input device with shape `{time, time}` or
+`{batch, time, time}` using Snowmoon's attention-mask convention: `0` allows and
+`1` blocks. The built-in mask is dense (`O(batch * time^2)` storage), is eager-only,
+and rejects calls inside `sm.jit` and `sm.remat`; use it with
+`nn.Attention`, `nn.scaled_dot_product_attention`, or transformer masks.
+
+## `sm.data.cycle(source, options)`
+
+Repeats a checkpointable source a positive exact integer number of times.
+
+- `options.times` defaults to `1` and must be a positive exact integer.
+- The cursor stores the cycle index and wrapped source cursor; validation
+  rejects out-of-range cycles and delegates source cursor validation.
+- The derived fingerprint includes `times` and the wrapped source fingerprint;
+  `close()` is idempotent and delegates when available. Empty sources terminate
+  immediately without looping.
+
+## `sm.data.tsv(path, options)`
+
+Opens a tab-delimited CSV source with delimiter fixed to `"\t"`. Accepts all
+CSV options such as `header`, `quote`, `skip_blank`, `max_line_bytes`,
+`max_columns`, `trim_whitespace`, and `comment`; passing a non-tab `delimiter`
+raises an error.
+
+
+## `sm.data.filter_map(source, options)`
+
+Wraps a checkpointable source with a predicate and map transform: records
+passing the boolean `predicate` are transformed by `map`, which must return a
+non-nil value. Requires nonempty `filter_id` and `map_id`; the derived
+fingerprint is `filter-map-v1:<filter_id>:<map_id>:<source-fingerprint>` and
+cursor validation/delegation follow filter/map contracts.
+
+## `sm.data.take(source, count)`
+
+Returns a slice source with offset zero and the given non-negative exact
+integer `count` as its limit. `sm.data.limit` is an alias.
+
+
+## `sm.data.skip(source, count)`
+
+Returns a slice source that skips the given non-negative exact integer number
+of leading records, with no limit.
+
+
+## `sm.data.chain(...)`
+
+Concatenates one or more checkpointable record sources in order. Accepts
+source arguments or one dense array of sources. The cursor stores the current
+source index and delegated inner cursor; validation rejects out-of-range
+indices and delegates source cursor checks. The derived fingerprint records
+all source fingerprints; `close()` is idempotent and closes all sources.
+
+
+## `sm.data.zip(...)`
+
+Tuples records from one or more sources in order, terminating when any source
+ends. Accepts source arguments or one dense array of sources. The cursor stores
+one delegated cursor per source; validation rejects mismatched cursor counts and
+delegates each source's validation. The fingerprint records all source
+fingerprints; `close()` closes all sources idempotently.
+
+
+## `sm.data.interleave(...)`
+
+Round-robins records across one or more checkpointable sources, skipping
+sources once exhausted and terminating when all are done. Accepts source
+arguments or one dense array. Cursor stores source index, per-source cursors,
+and done flags; validation delegates source validation. Fingerprint combines
+all source fingerprints; `close()` closes all sources idempotently.
+
+## `sm.data.enumerate(source)`
+
+Wraps a source so each record is emitted as `{ index = n, value = record }`
+with one-based sequential indices stored in the cursor. Fingerprint
+`enumerate-v1:<source-fingerprint>`; cursor validation delegates to the wrapped
+source and rejects negative/non-integer indices.
+
+
+`sm.data.concat(...)` is an alias for `sm.data.chain(...)`.
+
+
+## `sm.data.json(path, options)`
+
+Reads a JSON file containing a top-level array and exposes its entries as a
+checkpointable array source. Nested arrays/objects are copied to plain Lua
+tables with `null` preserved as `json.null`. Options accept `max_depth`; the
+fingerprint is `array-v1:json-v1:<content-digest>`.
+
+
+## `sm.data.repeat_each(source, options)`
+
+Repeats every source record a fixed number of times (`options.times`, default
+`1`, positive exact integer) without materializing record values. Cursor state
+stores source/next-source cursors and remaining repeat count; validation rejects
+invalid repeat state. Fingerprint `repeat-each-v1:times=<n>:<source-fingerprint>`.
+
+
+## `sm.data.window(source, options)`
+
+Yields dense arrays of `size` consecutive records sliding by `stride`
+(default `1`) until fewer than `size` records remain. Cursor stores only the
+window start source cursor; validation delegates to the wrapped source.
+Fingerprint `window-v1:size=<size>:stride=<stride>:<source-fingerprint>`.
+
+
+## `sm.data.flat_map(source, options)`
+
+Expands each source record through `map(record)`, which must return a dense array
+of zero or more output records. Cursor state tracks expansion position and
+source/next-source cursors without materializing outputs; validation rejects
+invalid expansion cursors and changed expansions. Fingerprint
+`flat-map-v1:<map_id>:<source-fingerprint>`.

@@ -12,7 +12,20 @@ Module:update_buffer(name, value)
 Module:apply(fn)
 Module:zero_grad()
 Module:add_module(name, child)
+Module:remove_parameter(name)
+Module:remove_buffer(name)
+Module:remove_module(name)
+Module:num_children()
+Module:buffers()
+Module:num_buffers()
+Module:num_modules()
+Module:has_submodule(name)
+Module:has_module(name)
+Module:named_trainable_parameters()
+Module:num_trainable_parameters()
 Module:to(device)
+Module:cpu()
+Module:cuda()
 ```
 
 `train` and `eval` set the mode recursively and return the module.
@@ -38,3 +51,26 @@ numeric names can also be read with numeric `Module[index]` indexing.
 module. Shared/tied tensors remain one shared destination tensor. Build
 optimizers and attach LoRA adapters after moving, since existing external
 tensor references are not rewritten.
+
+
+`Module:cpu()` and `Module:cuda()` are shorthand forms of `Module:to("cpu")`
+and `Module:to("cuda")`.
+
+
+`remove_parameter`, `remove_buffer`, and `remove_module` detach a named member
+and return its previous value (or `nil` when absent).
+
+
+`num_children()` counts unique immediate child modules.
+
+
+`buffers()` returns unique registered buffers; `num_buffers` counts them;
+`num_modules` counts reachable modules including the root; `has_submodule`
+checks dotted submodule existence.
+
+
+`named_trainable_parameters` iterates unique parameters with gradient tracking;
+`num_trainable_parameters` counts their elements.
+
+
+`has_module` is an alias for `has_submodule`.

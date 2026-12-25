@@ -5,6 +5,8 @@ title: "sm.sum"
 ```lua
 sm.sum(input, axis, keepdim)
 Tensor:sum(axis, keepdim)
+sm.prod(input, axis, keepdim)
+Tensor:prod(axis, keepdim)
 ```
 
 Sums the input values.
@@ -36,3 +38,7 @@ print(("%g %g"):format(rows:get(1, 1), rows:get(2, 1)))
 ```text
 6 15
 ```
+
+
+`sm.prod` multiplies values along an axis or across all dimensions. It
+supports BF16 fallback, empty products equal to one, autograd, and `keepdim`.

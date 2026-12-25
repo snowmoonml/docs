@@ -4,12 +4,15 @@ title: "Flatten, squeeze, unsqueeze, and contiguous"
 
 ```lua
 sm.flatten(input, start_axis, end_axis)
+sm.ravel(input)
+Tensor:ravel()
 Tensor:flatten(start_axis, end_axis)
 sm.squeeze(input, axis)
 Tensor:squeeze(axis)
 sm.unsqueeze(input, axis)
 Tensor:unsqueeze(axis)
 Tensor:contiguous()
+sm.contiguous(input)
 ```
 
 Shape manipulation helpers for packed and strided tensors.
@@ -21,3 +24,6 @@ Shape manipulation helpers for packed and strided tensors.
 - `contiguous` returns the tensor itself when already contiguous and otherwise returns a contiguous copy in logical order. Gradients flow through the copy.
 
 `sm.flatten` and `Tensor:flatten` are eager/composite helpers; the other methods are available as Tensor and top-level registry operations where applicable.
+
+
+`sm.ravel(input)` flattens all axes into one dimension.
