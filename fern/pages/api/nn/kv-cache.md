@@ -6,6 +6,10 @@ title: "sm.nn.KVCache"
 sm.nn.KVCache(options)
 KVCache:length()
 KVCache:capacity()
+KVCache:window_size()
+KVCache:sink_tokens()
+KVCache:retained_length()
+KVCache:retained_capacity()
 KVCache:truncate(length)
 KVCache:reorder(sources)
 KVCache:reset()
@@ -18,6 +22,23 @@ defaults to `key_depth`. The storage dtype defaults to FP32.
 Call [scaled dot-product attention](/api/nn/scaled-dot-product-attention)
 with `{ cache = cache }` inside `sm.no_grad`. New key and value chunks
 use `{batch, heads, time, depth}` and must align with the new query
-positions. Use `length()` as the position offset before appending.
+positions. Use `length()` as the logical position offset before appending.
 `truncate(n)` retains a prefix, and `reset()` clears the length while
 reusing allocated buffers.
+
+By default the cache stores the full dense prefix. Set optional positive
+`window_size` and non-negative `sink_tokens` (requires `window_size`) to
+enable compact retention: only the first `sink_tokens` positions and the most
+recent `window_size` positions of the logical sequence are stored for future
+attention calls. `length()` remains the logical total length and `capacity()`
+the logical maximum; `retained_length()` and `retained_capacity()` report the
+compact storage, with `window_size()`/`sink_tokens()` exposing the retention
+configuration (`nil`/`0` for a dense cache). Attention options must request a
+window/sink no larger than the cache's retention (`compact KV cache requires
+attention window_size`). `truncate(n)` on a compact cache rejects targets whose
+retained positions were already evicted; `reset()` always works. With compact
+retention, `Attention` requires matching window/sink options and rejects
+`padding_mask`/`attention_mask` for now; direct `scaled_dot_product_attention`
+supports compact cached causal scope calls without user masks. The full logical
+append is still considered when writing a chunk, so multi-token chunks produce
+the same output as an uncached call while future storage remains compact.

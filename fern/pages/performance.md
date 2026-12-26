@@ -42,3 +42,38 @@ print(stats.allocated_bytes, stats.reserved_bytes, stats.peak_allocated_bytes)
 - For an OOM during backward, compare a smaller microbatch at the same effective batch size. Check peak live bytes and validation loss when evaluating activation recomputation or BF16 storage.
 
 [Allocator counters](/api/runtime/memory-stats) · [Recompute activations](/recomputation) · [Microbatch accumulation](/batching)
+
+## Infrastructure probes and known limits
+
+For repeatable storage, stream, allocator, health, and CUDA graph/launch
+measurements run:
+
+```sh
+luajit benchmarks/stage4/infrastructure.lua cpu
+luajit benchmarks/stage4/infrastructure.lua cuda
+```
+
+The workload records health/provenance JSON, preflight publication-probe
+evidence, checkpoint publication/resume atomicity checks, temporary-file
+Safetensors and JSONL throughput, stream/allocator latency, and (on CUDA)
+stream and graph-vs-eager launch overhead. Measured values depend on host
+storage, CPU/GPU, driver, and thread settings and are evidence rather than
+portable thresholds. CUDA evidence has been recorded on NVIDIA T4 (compute
+7.5), A10/A10G (8.6), A100 (8.0), L4 (8.9), H100 (9.0), and B200 (10.0), all
+through the Modal runner on driver `620.70.10`; other driver branches, Metal,
+and ROCm are not covered by this matrix. The representative CUDA suite
+(FP16, linalg, decompositions, KV cache, ONNX export, forward/higher-order
+autograd, vmap, long-context, attention) passes on T4, L4, A10/A10G, A100,
+H100, and B200; the tiled-attention BF16 opt-in path was additionally verified
+on Ampere+ devices (T4 verified the expected unsupported error). A
+tiled-attention NVRTC preamble ordering bug was found and fixed during this
+hardware expansion. Context parallelism and ring attention are now implemented
+in `sm.distributed` (`mode = "ring"` and `mode = "all_gather"`) and verified on
+two- and four-rank NVIDIA A10G processes plus two-rank A100; the ring benchmark
+`benchmarks/stage4/context_parallel.lua` runs a tiny two-layer Llama training
+step at global contexts 512 through 8192 on four A10G GPUs (local time up to
+2048, median ~267 ms at 8192 tokens). This is a correctness-first Lua-orchestrated
+ring implementation without a fused ring kernel, zigzag load balancing, or
+document masking; production-scale 32k/64k/128k playbook recipes are not yet
+claimable. See [Training diagnostics](/api/diagnostics) for the probe contracts
+and explicit limits.

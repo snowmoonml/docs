@@ -24,8 +24,12 @@ Computes attention over supplied query, key, and value tensors. The caller provi
 | `scale` | `1 / sqrt(depth)` | Finite multiplier applied to the scores before the bias. |
 | `dropout` | `0` | Dropout probability on the attention weights. |
 | `seed` | omitted | Unsigned 32-bit integer. Required when dropout is positive. |
+| `window_size` | omitted | Positive exact integer enabling a causal sliding window. A query at position `q` sees keys up to `q` and no older than `q - window_size + 1`, so the window includes the query itself. Requires `causal = true` (or a causal KV-cache call). |
+| `sink_tokens` | `0` | Non-negative exact integer requiring `window_size`: the first `sink_tokens` absolute key positions stay visible in addition to the sliding window, subject to causality. |
 
-Both score operands accept `{query_time, key_time}`, `{batch, query_time, key_time}`, or `{batch, query_heads, query_time, key_time}`. Each dimension can be size 1 for broadcasting. The causal rule, the attention mask, and negative-infinity bias can each block a pair.
+Both score operands accept `{query_time, key_time}`, `{batch, query_time, key_time}`, or `{batch, query_heads, query_time, key_time}`. Each dimension can be size 1 for broadcasting. The causal rule, sliding window/sink overlay, the attention mask, and negative-infinity bias can each block a pair; all restrictions intersect.
+
+With a dense KV cache, `window_size` and `sink_tokens` are evaluated against the full retained prefix positions. A compact `KVCache` created with `window_size`/`sink_tokens` retention must receive matching or smaller attention scope options; it stores only retained positions for future calls while each current append still uses the complete needed prefix for the appended chunk. Cached chunks and uncached attention return the same output, including gradients for uncached attention.
 
 For the causal rule, key index `k` is visible to query index `q` if `k <= q + query_offset`. The indices in this rule are one-based. The offset is a displacement. Pass `0` for top-left alignment, or `key_time - query_time` for bottom-right alignment with a tightly sized cache. When a cache has extra capacity, derive the offset from its valid token positions and mask the unused slots.
 

@@ -126,10 +126,13 @@ CPU, and CUDA follow the existing operator paths.
   one-based (`>= 1`) and output position `k` counts bin `k`, whereas
   NumPy/PyTorch/JAX use zero-based bin indices; weighted NumPy `bincount`
   promotes to `float64`, while Snowmoon preserves the weights dtype (PyTorch/JAX
-  style). Empty inputs return length `0` or `minlength`; invalid/low/non-integer
-  bins and invalid weights fail atomically. Because output length and validation
-  depend on input values, `bincount` is eager-only (unavailable inside
-  `sm.jit` capture).
+  style). `options.length`, when provided, fixes the exact output length
+  (padded with zeros; must be at least `minlength`, and eager validation requires
+  every bin `<= length`). With `options.length`, counting uses `one_hot` +
+  `sum` and supports `sm.jit`, `sm.vmap`, and ONNX export, including gradients
+  through weighted bins. Empty inputs return length `0` or `minlength`; invalid/low/non-integer
+  bins and invalid weights fail atomically. Without `options.length`, output
+  length depends on input values and `bincount` remains eager-only.
 
 Non-contiguous views (transposes, strided selection, expanded/singleton axes)
 are handled by materializing contiguous sources where a composite requires

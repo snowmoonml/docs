@@ -16,8 +16,18 @@ Applies one-dimensional rotary position embeddings to a tensor with shape `{batc
 | `position_offset` | `0` | Signed integer position of the first token. Each subsequent token advances by one. |
 | `positions` | Omitted | Int32 or int64 token positions on the input device. Shape `{time}` shares positions across the batch. Shape `{batch, time}` supplies positions per example. |
 | `tables` | Omitted | Token-aligned FP32 coefficients on the input device, typically prepared by [`sm.nn.rope_tables`](/api/nn/rope-tables). |
+| `scaling_factor` | `1` | Legacy shorthand for linear position scaling: positions are divided by this positive finite FP32 value. Mutually exclusive with `scaling`. |
+| `scaling` | Omitted | RoPE scaling configuration table with canonical `type` (or `rope_type` alias). See below. Mutually exclusive with `scaling_factor`. |
 
-Pass either `positions` or `position_offset`. With `tables`, omit both position options and `base`, since the coefficients already encode them. Positions are zero-based coordinates and can be signed. For cached decoding, use the new chunk’s actual starting position. The attention `query_offset` describes the alignment between queries and keys for masking.
+Pass either `positions` or `position_offset`. With `tables`, omit both position options and `base`, `scaling_factor`, and `scaling`, since the coefficients already encode them. Positions are zero-based coordinates and can be signed. For cached decoding, use the new chunk's actual starting position. The attention `query_offset` describes the alignment between queries and keys for masking.
+
+`scaling` accepts these validated variants (matching Hugging Face Transformers v4.57.0 conventions):
+
+- `{ type = "default" }` — no scaling (equivalent to omitting `scaling`). ABF-style adjusted base frequency is configured directly with `base` (the HF `rope_theta` field), not a separate scaling type.
+- `{ type = "linear", factor = f }` — uniform linear scaling with finite FP32 `factor >= 1`; equivalent to `scaling_factor = f`.
+- `{ type = "yarn", factor = f, original_max_position_embeddings = n, ... }` — YaRN inverse-frequency ramp and attention factor. `factor >= 1`; `original_max_position_embeddings` is a positive exact integer (required for the low-level rope API; the Llama config mapper falls back to `max_position_embeddings`). Optional fields: `attention_factor > 0` (default `0.1 * mscale * log(factor) + 1`, or the `mscale`/`mscale_all_dim` ratio when both are nonzero), `beta_fast` (default `32`), `beta_slow` (default `1`), `truncate` (default `true`), `mscale`, and `mscale_all_dim`. `beta_fast >= beta_slow > 0` is required.
+
+YaRN coefficients use the piecewise frequency interpolation between extrapolated and `1/factor` interpolated inverse frequencies and multiply cosines/sines by the resolved attention factor. Computations use FP64 phase/coefficients cast to FP32. Partial rotary dimensions remain controlled by `dims`; layers that should use NoPE simply omit the rotation call (for example `no_rope_layers` in the Llama example config).
 
 Returns a tensor with the input shape, device, and dtype. Inputs may be FP32 or BF16. Snowmoon computes table angles in FP64 and stores coefficients in FP32. It applies the rotation in FP32 before converting back to the input dtype. Channels beyond the rotated prefix pass through unchanged. The operation supports autograd with respect to the input.
 

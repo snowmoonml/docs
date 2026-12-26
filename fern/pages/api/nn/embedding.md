@@ -17,7 +17,9 @@ Looks up one learned row per index.
 
 `sm.nn.embedding(indices, weight, options)` is the functional form over a
 supplied `{classes, width}` weight and optional `padding_index = 0`.
-The three-argument form accepts `seed`, `device`, `padding_index`, and `weight`. A supplied weight must be an FP32 leaf tensor of shape `{classes, width}`. The layer registers that exact tensor and preserves its gradient tracking. Device defaults to the supplied weight's device.
+It directly lowers to `embedding_lookup` (including BF16 weight promotion),
+so static-weight functional calls compose with `sm.jit`, `sm.vmap`, and ONNX
+export. The three-argument form accepts `seed`, `device`, `padding_index`, and `weight`. A supplied weight must be an FP32/BF16 leaf tensor of shape `{classes, width}`. The layer registers that exact tensor and preserves its gradient tracking. Device defaults to the supplied weight's device.
 
 ## Returns
 

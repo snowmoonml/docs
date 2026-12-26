@@ -14,10 +14,12 @@ Reads one Safetensors file or a sharded Safetensors index (`*.safetensors.index.
   validated against each shard header and the returned metadata includes the
   index's `total_size` plus user metadata.
 - Set `options.float16 = "float32"` to widen stored F16 values to FP32. F16 NaNs become quiet FP32 NaNs. The reader rejects F16 by default.
+- `options.device` selects the returned tensor device (`"cpu"` default or `"cuda"` when available); sharded reads materialize all tensors on that device after validating the index/shards.
+- `options.dtype` casts every floating-point returned tensor to a floating dtype (`"float32"`, `"float64"`, `"float16"`, or `"bfloat16"`); non-floating tensors keep their stored dtype. The option validates before reading and composes with `float16 = "float32"` and `device`.
 
 ## Returns
 
-Two tables. The first maps tensor names to CPU tensors, and the second contains string metadata and is empty when the file has none. Supported encodings are F32, BF16, I32, and I64. The reader validates the header and payload ranges before allocating tensors.
+Two tables. The first maps tensor names to tensors on `options.device` (CPU by default), and the second contains string metadata and is empty when the file has none. Supported encodings are F32, F64, F16 (with `float16 = "float32"`), BF16, I32, I64, BOOL, and widened import encodings U8/I8/I16/U16 (returned as `int32`), U32 (returned as `int64`), and F8_E4M3/F8_E5M2 (decoded to `float32`, preserving signed zero, infinities for E5M2, and NaNs; E4M3FN has no infinities and marks exponent 15/mantissa 7 as NaN). The reader validates the header and payload ranges before allocating tensors.
 
 ## Example
 

@@ -24,7 +24,9 @@ The random source is an explicit generator or immutable key.
 
 Categorical and token IDs default to `int64` and accept `dtype = "int32"`.
 `sample_token` applies top-k, top-p, optional typical sampling (`typical_p` in
-`(0, 1]`), and minimum relative probability filtering (`min_p` in `[0, 1)`). Greedy selection consumes no random draw. Use negative infinity for masked logits and keep one finite logit per
+`(0, 1]`), and minimum relative probability filtering (`min_p` in `[0, 1)`).
+Optional `min_tokens_to_keep` (positive exact integer, default `1`) keeps at
+least that many top candidates through top-k/top-p/typical-p/min-p filtering. Greedy selection consumes no random draw. Use negative infinity for masked logits and keep one finite logit per
 row.
 
 

@@ -15,11 +15,11 @@ Creates a one-dimensional tensor starting at `start` and moving by `step` up to 
 - `start` — first value. Defaults to `0` when only `stop` is supplied.
 - `stop` — exclusive end of the range.
 - `step` — nonzero increment. Defaults to `1`.
-- `options` — optional table with `dtype` (default `int64`) and `device` (default `cpu`).
+- `options` — optional table with `dtype` (default `int64`), `device` (default `cpu`), and boolean `requires_grad` (default `false`).
 
 ## Returns
 
-A contiguous Tensor. Supported dtypes are `int64`, `int32`, `float32`, and `bfloat16`. The tensor starts with gradient tracking disabled. Like [`sm.tensor`](/api/tensor/tensor), this is an eager constructor.
+A contiguous Tensor. Supported dtypes are `int64`, `int32`, `float32`, `float64`, `float16`, and `bfloat16`. The tensor starts with gradient tracking disabled unless `requires_grad = true` is requested with a floating-point dtype; such a result is a leaf tensor that can receive gradients. Requesting `requires_grad` with an integer dtype raises an error. Like [`sm.tensor`](/api/tensor/tensor), this is an eager constructor.
 
 Integer ranges require exact integer arguments. Use signed LuaJIT `LL` literals for large inputs. An `int32` range raises an error if a generated value falls outside that dtype.
 

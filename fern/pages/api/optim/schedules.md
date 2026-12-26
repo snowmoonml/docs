@@ -23,6 +23,7 @@ sm.optim.schedules.warmup_exponential(options)
 sm.optim.schedules.warmup_constant(options)
 sm.optim.schedules.warmup_step(options)
 sm.optim.schedules.warmup_stable_decay(options)
+sm.optim.schedules.warmup_stable_decay_stateful(settings)
 ```
 
 Each constructor returns a function of the number of completed optimizer
@@ -77,6 +78,22 @@ updates. Evaluate it once per effective batch.
   `stable_steps` plateau at `peak_lr`, then `decay_steps` toward `min_lr` with
   `decay = "linear" | "cosine" | "sqrt"` (default linear).
 
+- `warmup_stable_decay_stateful` constructs a callable WSD schedule object
+  with the same settings as `warmup_stable_decay`. Calling the object with
+  `completed_updates` validates nonnegative integer counts and cannot move
+  backwards relative to the last recorded callable step; `:value(step)` is a
+  pure lookup and `:current()` reads the LR at the recorded step. It supports
+  `:extend({ stable_steps = ..., decay_steps = ... })` before decay has started
+  (new horizons must be `>=` existing horizons and at least one must grow;
+  values already visited remain unchanged and the decay phase shifts), plus
+  `:state_dict()` / `:prepare_load_state_dict(state)` / `:load_state_dict(state)`
+  for checkpoint components. Loading accepts an extension-compatible saved
+  schedule (same warmup/peak/min/decay settings and equal-or-larger horizons)
+  and commits atomically; shrinking or mismatched settings are rejected.
+
 All schedules clamp at their minimum from the final step onward and reject
 negative or non-integer update counts. Save the settings and completed update
-count for exact schedule reconstruction.
+count for exact schedule reconstruction. Stateful WSD checkpoints can be saved
+with model/optimizer components via `sm.checkpoint.save`/`load`; resumed
+schedules reproduce the uninterrupted trajectory and can extend the stable
+phase before decay begins.

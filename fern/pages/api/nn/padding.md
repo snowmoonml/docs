@@ -51,8 +51,15 @@ sequence axes and supports the same channels-last layouts, dtypes, and
 autograd behavior as the other padding modules and functional wrappers.
 
 
-`sm.nn.pad` forwards to the low-level `sm.pad` primitive with per-axis
-`{before, after}` width pairs and its constant fill options.
+`sm.nn.pad`/`sm.nn.functional.pad` accepts either the low-level per-axis
+`{before, after}` width pairs with `{ value = ... }` or a flat dense numeric
+padding array (`2`, `4`, `6`, ... entries up to the spatial rank, channels-last
+convention excluding the final channel axis) plus optional `mode`
+(`"constant"` default, `"reflect"`, `"replicate"`, or `"circular"`). Flat
+padding uses the standard `{left, right, top, bottom, front, back}` ordering
+from the trailing spatial axis backward; `value` is accepted only in constant
+mode, and non-constant modes delegate to the matching Reflection/Replication/
+Circular padding modules with the same validation and autograd behavior.
 
 
 `Unfold`/`Fold` and `unfold`/`fold` are aliases of the 2D channels-last

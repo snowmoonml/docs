@@ -69,3 +69,28 @@ inspect results.
 Continue with [checkpointing](/checkpoints) to save training state or
 pick a [dataset example](/examples) for a larger model.
 Look up [layer shapes and optimizer defaults](/nn-reference) as you adapt the model.
+
+## GPT-2 and Llama pretrained state mapping
+
+The engine includes local HuggingFace config/state-dict adapters:
+
+- `require("examples.gpt2.gpt2_model")` exposes `config_from_hf(config)`,
+  `new(config, device)`, `load_hf_weights(model, path_or_tensors)`,
+  `hf_tensors(model)`, `save_pretrained(model, directory, options)`, and
+  `from_pretrained(directory, options)`. GPT-2 HuggingFace Conv1D weights
+  (`attn.c_attn`, `attn.c_proj`, `mlp.c_fc`, `mlp.c_proj`) are transposed and
+  split/combined into Snowmoon Linear weights; tied token/output embeddings and
+  Safetensors/sharded indexes are supported. The model implements learned
+  positions, pre-LayerNorm blocks, GELU-new/other activations, attention scaling
+  options, padding masks, and chunked KV-cache inference. Dropout config fields
+  are accepted for checkpoint compatibility but not applied (inference mapping).
+  `model` is a module callable under `sm.jit(model)` for tensor-only forwards.
+  Cached generation is available via
+  `luajit examples/gpt2/generate.lua --model DIR --prompt TEXT [--tokenizer-dir DIR] [--context N]`
+  with the same greedy/sampling, penalty, stop, seed, and CUDA precision options
+  as the Llama/TinyStories generators.
+- `require("examples.llama.llama_model")` provides the Llama config/weight
+  mapping with RoPE/rope-scaling, GQA, tied embeddings, optional biases, and
+  context-parallel document IDs.
+- `require("examples.tinystories.gpt_neo")` provides GPT-Neo global/local
+  attention mapping, sliding-window masks, and sharded pretrained loading.

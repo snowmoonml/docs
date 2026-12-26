@@ -8,6 +8,9 @@ sm.metrics.multilabel_precision(options)
 sm.metrics.multilabel_recall(options)
 sm.metrics.multilabel_f1(options)
 sm.metrics.multilabel_iou(options)
+sm.metrics.multilabel_fbeta(options)
+sm.metrics.multilabel_subset_accuracy(options)
+sm.metrics.multilabel_confusion_matrix(options)
 Metric:update(predictions, targets, options)
 Metric:compute()
 Metric:reset()
@@ -25,6 +28,23 @@ through elementwise sigmoid first; with `false` they must already lie in
 score lies outside `[0, 1]` (TorchMetrics-style auto-logit detection).
 `from_logits` is rejected for integer/boolean predictions.
 
+`multilabel_fbeta(options)` adds beta-weighted F-beta (`beta = 1` default,
+positive finite) per-label/micro/macro/weighted/samples/none scoring.
+`multilabel_confusion_matrix(options)` returns a dense `{num_selected_labels,
+2, 2}` array (or `{samples, 2, 2}` with `samplewise = true`) of
+`{{tn, fp}, {fn, tp}}` counts per selected label/sample, matching
+scikit-learn `multilabel_confusion_matrix` semantics; optional `labels` selects
+and orders one-based label IDs, and `threshold`/`from_logits`/`ignore_index`/
+update `mask` and prefix `sample_weight` follow the other multilabel metrics.
+`multilabel_subset_accuracy(options)` computes exact per-sample set match
+(fraction of active samples where every label prediction equals its target,
+with optional `threshold`, `from_logits`, `ignore_index`, update `mask`, and
+prefix-shaped `sample_weight`; empty samples are skipped). All multilabel
+metrics accept `zero_division` (`0`, `1`, or `"warn"` treated as `0`) for
+zero-denominator precision/recall/F1/F-beta/IoU values, matching scikit-learn
+zero-division conventions while retaining Snowmoon's finite empty-metric
+results.
+
 ## Options
 
 | Option | Default | Behavior |
@@ -34,6 +54,8 @@ score lies outside `[0, 1]` (TorchMetrics-style auto-logit detection).
 | `from_logits` | Auto (`nil`) | `nil` auto-detects logits outside `[0, 1]`, `true` forces sigmoid, `false` requires probabilities in `[0, 1]`. Rejected for indicator predictions. |
 | `average` | `"macro"` | `"micro"`, `"macro"`, `"weighted"`, `"samples"`, or `"none"` (per-label one-based list). `multilabel_accuracy` supports micro/macro/weighted/none only. |
 | `ignore_index` | Unset | Exact integer target element value excluded before `0`/`1` validation. |
+| `labels` | All labels | Confusion matrix only: non-empty dense unique one-based label IDs selecting and ordering output matrices. |
+| `samplewise` | `false` | Confusion matrix only: return one `2 x 2` matrix per prefix sample instead of one per label. |
 
 `update(predictions, targets, options)` accepts optional target-shaped bool or
 FP32 `mask` (nonzero includes) and optional **prefix-shaped** numeric
@@ -95,10 +117,14 @@ micro/macro/weighted/none.
 - **Keras 3.6** binary/accuracy metrics use elementwise comparison and strict
   `> threshold` with explicit sigmoid handling; Snowmoon adds auto-logit
   detection and per-label reductions.
-- Not included: sparse indicators, `zero_division` overrides, `beta != 1` F-beta,
-  subset accuracy, threshold-curve/AUC variants for multilabel indicators,
+- `sm.metrics.multilabel_confusion_matrix` follows scikit-learn 1.9.1
+  `multilabel_confusion_matrix` values/ordering for full labels, selected
+  `labels`, `samplewise`, and sample weights; `update`/`compute`/`reset` stay
+  streaming and validate atomically.
+- Not included: sparse indicators, threshold-curve/AUC variants for multilabel indicators,
   per-output-dimension samplewise reduction (`multidim_average = "samplewise"`
-  in TorchMetrics), and raw TP/FP/TN/FN stat-score output. Fixtures in
+  in TorchMetrics), and raw TP/FP/TN/FN stat-score output outside the confusion
+  matrix helper. Fixtures in
   `tests/fixtures/metrics_multilabel.lua` are independent Python references
   implementing TorchMetrics 1.4 stat-score formulas plus scikit-learn 1.5.2
   samples averaging; tests in `tests/metrics/multilabel_test.lua` cover

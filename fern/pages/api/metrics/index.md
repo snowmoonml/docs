@@ -9,6 +9,8 @@ sm.metrics.precision(options)
 sm.metrics.recall(options)
 sm.metrics.f1(options)
 sm.metrics.accuracy_score(options)
+sm.metrics.categorical_accuracy(options)
+sm.metrics.sparse_categorical_accuracy(options)
 sm.metrics.precision_score(options)
 sm.metrics.recall_score(options)
 sm.metrics.f1_score(options)
@@ -18,6 +20,8 @@ sm.metrics.roc_auc_score(options)
 sm.metrics.average_precision_score(options)
 sm.metrics.top_k_accuracy(options)
 sm.metrics.top_k_accuracy_score(options)
+sm.metrics.top_k_categorical_accuracy(options)
+sm.metrics.sparse_top_k_categorical_accuracy(options)
 sm.metrics.sensitivity(options)
 sm.metrics.matthews_corrcoef_score(options)
 sm.metrics.calibration_error_score(options)
@@ -77,12 +81,16 @@ sm.metrics.root_mean_squared_log_error(options)
 sm.metrics.rmsle(options)
 sm.metrics.max_error(options)
 sm.metrics.maxerr(options)
+sm.metrics.hamming(options)
 sm.metrics.hamming_loss(options)
 sm.metrics.hamming_error(options)
 sm.metrics.error_rate(options)
 sm.metrics.misclassification_rate(options)
 sm.metrics.zero_one_loss(options)
 sm.metrics.multilabel_hamming(options)
+sm.metrics.multilabel_fbeta(options)
+sm.metrics.multilabel_subset_accuracy(options)
+sm.metrics.multilabel_confusion_matrix(options)
 sm.metrics.dice(options)
 sm.metrics.dice_score(options)
 sm.metrics.dice_coefficient(options)
@@ -181,6 +189,9 @@ print(f1:compute())
 Scikit-style aliases `accuracy_score`, `precision_score`, `recall_score`,
 `f1_score`, `iou_score`, `balanced_accuracy_score`, `roc_auc_score`, and
 `average_precision_score` forward to the corresponding metric constructors.
+Keras-style `categorical_accuracy` and `sparse_categorical_accuracy` alias
+classification `accuracy`, while `hamming` aliases the `hamming_loss`
+dispatcher (classification or multilabel based on `num_labels`).
 
 
 `sm.metrics.top_k_accuracy(options)` requires a `top_k` option and forwards to
@@ -188,6 +199,9 @@ Scikit-style aliases `accuracy_score`, `precision_score`, `recall_score`,
 
 
 `sm.metrics.top_k_accuracy_score` is an alias of `top_k_accuracy`.
+`top_k_categorical_accuracy` and `sparse_top_k_categorical_accuracy` are Keras-
+style aliases with the same explicit `top_k` requirement and logits/target
+behavior.
 
 
 `sm.metrics.sensitivity` is an alias for `recall`.
@@ -214,9 +228,10 @@ FN/(FN+TN). Aliases: `fbeta_score`, `fdr`, `fdr_score`, and `fom`.
 
 
 `cohen_kappa(options)` is a streaming Cohen's kappa agreement metric backed by
-the confusion matrix; options accept `num_classes` (required), `axis`, and
-`ignore_index`, and updates accept the same prediction/target forms as
-`confusion_matrix`. `cohen_kappa_score` is an alias.
+the confusion matrix; options accept `num_classes` (required), `axis`,
+`ignore_index`, and `weights` (`"none"`, `"linear"`, or `"quadratic"`), and
+updates accept the same prediction/target forms as `confusion_matrix`.
+`cohen_kappa_score` is an alias.
 
 
 `brier_score(options)` and `log_loss(options)` are streaming probabilistic

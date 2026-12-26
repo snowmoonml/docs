@@ -19,11 +19,14 @@ wherever the model ties a weight.
 | Tensor option | Behavior |
 | --- | --- |
 | `shape` | Validates the named tensor's exact shape before reading its payload. |
-| `source_dtype` | Validates the dtype in the file, such as `"bfloat16"` or `"float16"`. |
+| `source_dtype` | Validates the decoded dtype (`"bfloat16"`, `"float16"`, `"int32"`, `"float32"`, ...) or the raw Safetensors encoding tag (such as `"U8"` or `"F8_E4M3"`). |
 | `dtype` | Selects the returned dtype. Defaults to the decoded file dtype. Conversions are available between FP32 and BF16. |
 | `device` | Selects `"cpu"` or `"cuda"`. Defaults to `"cpu"`. |
 
 Pass `{ float16 = "float32" }` as the outer `options` to enable F16 decoding.
+U8/I8/I16/U16 decode to `int32`, U32 decodes to `int64`, and F8_E4M3/F8_E5M2
+decode to `float32`; widened integer tensors keep their canonical integer dtype
+unless a floating conversion is requested.
 The reader returns tensors that start with gradient tracking disabled. Mark
 trainable parameters with `requires_grad_()` before constructing the optimizer.
 

@@ -7,6 +7,10 @@ sm.metrics.roc_auc(options)
 sm.metrics.average_precision(options)
 sm.metrics.roc_curve(options)
 sm.metrics.precision_recall_curve(options)
+sm.metrics.ndcg(options)
+sm.metrics.ndcg_score(options)
+sm.metrics.dcg(options)
+sm.metrics.dcg_score(options)
 Metric:update(scores, targets, options)
 Metric:compute()
 Metric:reset()
@@ -16,6 +20,19 @@ These constructors return streaming accumulators for threshold-independent
 ranking metrics. `update` appends validated prediction-score/target pairs;
 `compute` evaluates the selected metric exactly over all accumulated scores;
 `reset` clears the stored scores and inferred class layout.
+
+`sm.metrics.ndcg(options)` computes streaming Normalized Discounted Cumulative
+Gain (scikit-learn `ndcg_score` semantics) over relevance targets and ranking
+scores with the same shape; the final axis is the ranked item axis and leading
+dimensions are query rows. Relevance targets must be finite and non-negative;
+scores must be finite. Linear gains `relevance / log2(rank + 1)` are used,
+ties are averaged over all permutations, rows with zero ideal gain contribute
+`0`, and `options.k` optionally truncates at the top `k` items. `update` accepts
+a target-shaped bool/FP32 `mask` (masked items are excluded from that row's
+ranking) and `sample_weight` matching leading query dimensions (or one weight
+for a 1D query). `ndcg_score` is an alias. `sm.metrics.dcg(options)` and
+`dcg_score` use the same inputs/options/update rules and return the averaged
+unnormalized Discounted Cumulative Gain instead of dividing by ideal DCG.
 
 ## Options
 

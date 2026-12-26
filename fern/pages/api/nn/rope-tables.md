@@ -17,8 +17,10 @@ Prepares FP32 coefficients for [`sm.nn.rope`](/api/nn/rope). Reuse the same tens
 | `base` | `10000` | Finite FP32 frequency base of at least 1. |
 | `position_offset` | `0` for a length | Signed starting position. Omit this option when supplying a positions tensor. |
 | `device` | CPU for a length, positions device for a tensor | Output device. With a positions tensor, it must match that tensor's device. |
+| `scaling_factor` | `1` | Legacy shorthand for linear position scaling; positive finite FP32 value. Mutually exclusive with `scaling`. |
+| `scaling` | Omitted | Same validated `default` / `linear` / `yarn` table as [`sm.nn.rope`](/api/nn/rope); YaRN requires `original_max_position_embeddings` and multiplies stored coefficients by its resolved `attention_factor`. |
 
-The returned tensor has shape `{time, dims}` or `{batch, time, dims}`. Each row contains `dims / 2` cosine values followed by `dims / 2` sine values. The same coefficients work for either pairing layout. Pass the rows for the exact token chunk being rotated. Tensor slices use one-based indices, so positions 128 and 129 correspond to rows 129 and 130 of a table starting at position zero.
+The returned tensor has shape `{time, dims}` or `{batch, time, dims}`. Each row contains `dims / 2` cosine values followed by `dims / 2` sine values. The same coefficients work for either pairing layout. Pass the rows for the exact token chunk being rotated. Tensor slices use one-based indices, so positions 128 and 129 correspond to rows 129 and 130 of a table starting at position zero. Scaling tables are computed in FP64 and rounded to FP32; they support eager construction with a length, explicit position tensors, JIT capture/replay with explicit positions, and gradients through the coefficients when consumed by `sm.nn.rope`.
 
 ```lua
 local sm = require("snowmoon")

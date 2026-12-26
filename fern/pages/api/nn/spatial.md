@@ -7,16 +7,24 @@ sm.nn.Conv3d(in_channels, out_channels, kernel, options)
 sm.nn.ConvTranspose1d(in_channels, out_channels, kernel, options)
 sm.nn.ConvTranspose2d(in_channels, out_channels, kernel, options)
 sm.nn.ConvTranspose3d(in_channels, out_channels, kernel, options)
+sm.nn.Unfold1d(kernel_size, options)
+sm.nn.Fold1d(output_time, kernel_size, options)
 sm.nn.Unfold2d(kernel_size, options)
 sm.nn.Fold2d(output_size, kernel_size, options)
+sm.nn.Unfold3d(kernel_size, options)
+sm.nn.Fold3d(output_size, kernel_size, options)
 sm.nn.Unfold(kernel_size, options)
 sm.nn.Fold(output_size, kernel_size, options)
 sm.nn.conv3d(input, weight, bias, options)
 sm.nn.conv_transpose1d(input, weight, bias, options)
 sm.nn.conv_transpose2d(input, weight, bias, options)
 sm.nn.conv_transpose3d(input, weight, bias, options)
+sm.nn.unfold1d(input, kernel_size, options)
+sm.nn.fold1d(input, output_time, kernel_size, options)
 sm.nn.unfold2d(input, kernel_size, options)
 sm.nn.fold2d(input, output_size, kernel_size, options)
+sm.nn.unfold3d(input, kernel_size, options)
+sm.nn.fold3d(input, output_size, kernel_size, options)
 sm.nn.unfold(input, kernel_size, options)
 sm.nn.fold(input, output_size, kernel_size, options)
 sm.nn.MaxPool3d(kernel, options)
@@ -53,7 +61,10 @@ Snowmoon uses batched channels-last layouts. Conv3d and 3D pooling take
 - Pooling defaults to stride equal to the kernel. Use `ceil_mode` to
   include a final partial window. Max pooling accepts dilation and routes
   gradients to the first maximum. Average pooling accepts
-  `count_include_pad` and `divisor_override`.
+  `count_include_pad` and `divisor_override`. Under
+  `sm.autocast({ activations = ... })`, eligible CUDA FP32 pooling outputs are
+  cast to the selected activation storage dtype while backward gradients stay
+  FP32.
 - Adaptive pooling takes a scalar or a spatial size table. Omit an axis
   in the table to preserve that extent. Backward adds gradients from
   every pooling bin containing the input.
@@ -63,6 +74,8 @@ Snowmoon uses batched channels-last layouts. Conv3d and 3D pooling take
 - `resize2d` takes a channels-last image or batch and a `{height, width}` pair.
   The default is `mode = "bilinear"` with `align_corners = false`. Use
   `mode = "nearest"` for nearest-neighbor sampling. Floating inputs support gradients.
+  Under `sm.autocast({ activations = ... })`, eligible CUDA FP32 `resize2d`
+  outputs are cast to the selected activation storage dtype.
 
 See the [engine guide](https://github.com/snowmoonml/snowmoonml/blob/main/docs/guide.md#learned-upsampling)
 for output shapes and resize coordinate conventions.
@@ -79,4 +92,13 @@ with identical option validation, dtype handling, and gradients.
 `padding`, and `dilation`. `Fold2d` reconstructs
 `{batch, height, width, channels}` from patches and overlapping windows;
 the functional forms `sm.nn.unfold2d` and `sm.nn.fold2d` apply the matching
-module with the same validation and autograd behavior.
+module with the same validation and autograd behavior. `Unfold1d` extracts
+`{batch, windows, kernel, channels}` from `{batch, time, channels}` and
+`Fold1d` reconstructs `{batch, time, channels}`; `Unfold3d` extracts
+`{batch, out_d, out_h, out_w, kd, kh, kw, channels}` from
+`{batch, depth, height, width, channels}` and `Fold3d` reconstructs the
+5D channels-last volume. All 1D/2D/3D modules and their functional wrappers
+accept `stride`, `padding`, and `dilation` and preserve autograd.
+
+Functional `sm.nn.unfold1d`/`fold1d`/`unfold2d`/`fold2d`/`unfold3d`/`fold3d`
+forms lower directly to their primitives and compose with `sm.jit`, `sm.vmap`, and ONNX export.

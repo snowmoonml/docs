@@ -20,7 +20,8 @@ counts, so a failed update leaves the accumulator unchanged.
 
 | Option | Default | Behavior |
 | --- | --- | --- |
-| `num_classes` | Required | Positive integer class count. Matrix shape is `num_classes × num_classes`. |
+| `num_classes` | Required | Positive integer class count. Matrix shape is `num_classes × num_classes` unless `labels` selects a subset. |
+| `labels` | All classes | Optional non-empty dense array of unique class IDs within `1..num_classes`. Output rows/columns follow the provided label order; samples whose target or prediction is outside the selected labels are ignored. |
 | `axis` | Last axis | One-based class axis when `predictions` contains floating-point logits. |
 | `ignore_index` | Unset | Exact integer target ID excluded from the matrix. |
 | `normalize` | `"none"` | One of `"none"`, `"true"`, `"pred"`, or `"all"`. `"true"` divides each row by its target-class count, `"pred"` divides each column by its predicted-class count, and `"all"` divides by the total count. Zero denominators produce `0`. |

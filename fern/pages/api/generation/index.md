@@ -74,11 +74,15 @@ tensor or a cache table; speculative decoding uses `{ logits, cache }` with
 | `min_length` | `0` | Suppress EOS until the full sequence reaches this total length. Cannot exceed the maximum total length. When both minimum options are set, EOS is suppressed until both are satisfied. Requires `eos_token_id` to matter. |
 | `eos_token_id` | Unset | Positive one-based token ID or dense array of positive IDs; `false` disables early stopping. A sequence finishes when it generates any EOS ID, including that ID in the output. |
 | `pad_token_id` | First EOS ID when EOS is set | Token ID appended to already-finished sampling rows and used to pad shorter beam hypotheses. Must be positive and fit in the vocabulary. Passing `false` is treated as unset, so the EOS default still applies when EOS is configured. |
+| `logit_bias` | `{}` | Plain table mapping positive one-based token IDs to finite additive logit biases. Applied first to every processed row before repetition/frequency/presence penalties and all masks; out-of-vocabulary token IDs raise an error when the vocabulary size is checked. Rejected by speculative decoding. |
 | `repetition_penalty` | `1` | Positive finite penalty. For every token already present in the prompt plus generated sequence, positive scores are divided by the penalty and negative scores are multiplied by it. |
 | `no_repeat_ngram_size` | `0` | Positive integer `n` bans any next token that would repeat an n-gram already present in the prompt plus generated sequence. `1` bans every previously seen token. |
 | `frequency_penalty` | `0` | Finite additive penalty in `[-2, 2]` (vLLM/OpenAI-style range). Subtracts `frequency_penalty * count` from each token's score, where `count` is its number of occurrences among **generated tokens only**; prompt tokens are not counted. Negative values reward repetition. |
 | `presence_penalty` | `0` | Finite additive penalty in `[-2, 2]`. Subtracts `presence_penalty` once for every token that appears among **generated tokens only**; prompt tokens are not counted. Negative values encourage reuse. |
+| `min_tokens_to_keep` | `1` | Positive exact integer; sampling warpers keep at least this many candidate tokens when applying top-k, top-p, typical-p, or min-p filtering. Rejected by speculative decoding. |
 | `bad_words_ids` | Unset | Non-empty dense array of non-empty dense arrays of positive one-based token IDs; `false` disables. Length-one entries are banned at every step, except length-one entries equal to an `eos_token_id` (which are ignored, matching HuggingFace). Longer entries ban their final token whenever the preceding prefix matches a suffix of the full prompt plus generated sequence. Duplicate entries are deduplicated. |
+| `suppress_tokens` | Unset | Positive one-based token ID or dense array of positive IDs; `false` disables. Suppressed tokens are masked to `-inf` at every generation step (including EOS if listed), after bad-word masks and before forced-token processors. Duplicates are deduplicated. |
+| `begin_suppress_tokens` | Unset | Positive one-based token ID or dense array of positive IDs; `false` disables. Like `suppress_tokens`, but applied only on generation step 1 (the first generated token). |
 | `forced_bos_token_id` | Unset | Positive one-based token ID; `false` disables. Forces the **first generated token** by setting only that token's processed score to `0` (others `-inf`). Snowmoon applies this at generation step 1 regardless of prompt length; HuggingFace Transformers v4.30/v5 only fires when the decoder input length is 1 (encoder-decoder convention). |
 | `forced_eos_token_id` | Unset | Positive ID or non-empty dense array of positive IDs; `false` disables. On the final generated step (when the next token reaches `max_total_length`), sets only the configured token(s) score to `0` (others `-inf`). Applied after minimum-length EOS suppression and bad-word/prefix masks. If configured tokens are not in `eos_token_id`, the budget still ends at the final step. |
 | `forced_tokens` | `{}` | Dense array indexed by one-based generated step; each entry is a positive token ID or `false` (no force). Forces the token at matching steps after forced BOS/EOS. Entries beyond the token budget are ignored. Conflicts with `forced_bos_token_id` at step 1, with `forced_eos_token_id` at the final step, or between forced BOS/EOS on a one-token budget raise an error unless the forced tokens agree. |
@@ -175,7 +179,7 @@ Supported scope is intentionally strict: batch size 1, greedy decoding only
 `num_return_sequences = 1`, optional `attention_mask`, and `output_scores`.
 Streaming, custom/stopping criteria, logits processors, built-in repetition/
 frequency/presence/no-repeat penalties, bad words/forced tokens/constraints,
-and `min_length`/`min_new_tokens` are rejected with explicit errors.
+and `logit_bias`, `min_length`/`min_new_tokens`/`suppress_tokens`/`begin_suppress_tokens`/`min_tokens_to_keep` are rejected with explicit errors.
 `assistant_model` receives the full accepted-plus-draft candidate sequence on
 each draft call and may return either a `{1, time, vocab}` / `{1, vocab}`
 logits tensor or `{ logits = ..., cache = ... }` for incremental assistant
@@ -285,17 +289,19 @@ beam caching, or `diversity_penalty > 0` with a single group.
 Built-in score processors run in this order (group beam search prepends its
 automatic Hamming diversity penalty):
 
-1. `repetition_penalty` over the full prompt plus generated sequence
+1. `logit_bias` additive per-token biases.
+2. `repetition_penalty` over the full prompt plus generated sequence
    (sign-dependent multiplicative penalty).
-2. `frequency_penalty` then `presence_penalty` over generated tokens only
+3. `frequency_penalty` then `presence_penalty` over generated tokens only
    (additive penalties; prompt tokens are excluded).
-3. `no_repeat_ngram_size` over the full prompt plus generated sequence.
-4. `bad_words_ids` (static single-token bans and conditional suffix-prefix bans).
-5. `min_length` / `min_new_tokens` EOS suppression.
-6. `prefix_allowed_tokens_fn` masking.
-7. `forced_bos_token_id`, then `forced_eos_token_id`, then `forced_tokens` at the
+4. `no_repeat_ngram_size` over the full prompt plus generated sequence.
+5. `bad_words_ids` (static single-token bans and conditional suffix-prefix bans).
+6. `suppress_tokens` every step, then `begin_suppress_tokens` on step 1.
+7. `min_length` / `min_new_tokens` EOS suppression.
+8. `prefix_allowed_tokens_fn` masking.
+9. `forced_bos_token_id`, then `forced_eos_token_id`, then `forced_tokens` at the
    matching step.
-8. Custom `logits_processor` callbacks.
+10. Custom `logits_processor` callbacks.
 
 Forced-token processors replace the row's processed score distribution with `0`
 on the forced token(s) and `-inf` elsewhere, so they run after and override

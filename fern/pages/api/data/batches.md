@@ -5,6 +5,7 @@ title: "sm.data.batches"
 ```lua
 sm.data.batches(source, options)
 BatchIterator:next()
+BatchIterator:reset()
 BatchIterator:state_dict()
 BatchIterator:prepare_load_state_dict(saved)
 BatchIterator:load_state_dict(saved)
@@ -29,7 +30,7 @@ end
 
 ## Iterator methods
 
-`loader:next()` yields all the values returned by `get_batch`. Calling `loader()` does the same. Both return `nil` at the end. A raised reader error or a `nil` first batch value leaves the cursor at the same batch.
+`loader:next()` yields all the values returned by `get_batch`. Calling `loader()` does the same. Both return `nil` at the end. A raised reader error or a `nil` first batch value leaves the cursor at the same batch. `loader:reset()` clears the consumed position and returns the iterator, preserving sequential or deterministic shuffled order; it does not call `get_batch`.
 
 ## Checkpointing
 

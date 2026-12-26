@@ -176,9 +176,11 @@ leave state unchanged. `compute()` returns:
 ```
 
 `num_classes` is required and must be at least `2`; optional `labels` selects
-and orders a non-empty list of unique one-based class IDs to report. `accuracy`
-is the global weighted top-1 accuracy over all classes. Per-class denominators
-of zero produce `0`; `macro` averages reported classes that have a target or
+and orders a non-empty list of unique one-based class IDs to report; optional
+`zero_division` is `0`, `1`, or `"warn"` (treated as `0` without warning) and
+controls zero-denominator precision/recall/F1 values. `accuracy` is the global
+weighted top-1 accuracy over all classes. With the default `zero_division = 0`,
+per-class denominators of zero produce `0`; `macro` averages reported classes that have a target or
 prediction (matching Snowmoon's other classification metrics), `weighted`
 weights per-class scores by reported target support, and `micro` sums true
 positives, predicted positives, and supported targets over the reported labels.

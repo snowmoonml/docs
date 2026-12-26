@@ -109,8 +109,13 @@ sm.nn.functional.tanh(...)
 sm.nn.functional.tanhshrink(...)
 sm.nn.functional.threshold(...)
 sm.nn.functional.triplet_margin_loss(...)
+sm.nn.functional.triplet_margin_with_distance_loss(...)
 sm.nn.functional.unfold(...)
+sm.nn.functional.unfold1d(...)
 sm.nn.functional.unfold2d(...)
+sm.nn.functional.unfold3d(...)
+sm.nn.functional.fold1d(...)
+sm.nn.functional.fold3d(...)
 sm.nn.functional.upsample(...)
 ```
 

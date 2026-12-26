@@ -13,8 +13,8 @@ Creates a callable module that applies [`sm.nn.rms_norm`](/api/nn/rms-norm). A p
 | `affine` | `true` | Registers one trainable parameter named `weight`, initialized to ones with the normalized shape. Set `false` for a parameter-free module. |
 | `epsilon` | `1e-5` | Positive constant added inside the square root. It must remain positive and finite in FP32. |
 | `device` | `"cpu"` | Device for the weight when `affine` is enabled. |
-| `dtype` | `"float32"` | Storage dtype for the weight when `affine` is enabled. Supports `"float32"` and `"bfloat16"`. |
-| `weight` | Initialized to ones | Optional FP32 or BF16 leaf tensor with the normalized shape. The layer registers it directly and preserves its gradient tracking. `device` and `dtype` default to the supplied tensor's values. Requires `affine = true`. |
+| `dtype` | `"float32"` | Storage dtype for the weight when `affine` is enabled. Supports `"float32"`, `"float64"`, and `"bfloat16"`. |
+| `weight` | Initialized to ones | Optional FP32, FP64, or BF16 leaf tensor with the normalized shape. The layer registers it directly and preserves its gradient tracking. `device` and `dtype` default to the supplied tensor's values. Requires `affine = true`. |
 
 The forward result preserves the input shape, device, and dtype.
 

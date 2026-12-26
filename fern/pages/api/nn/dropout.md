@@ -11,6 +11,12 @@ local layer2d = sm.nn.Dropout2d(probability, options)
 local layer3d = sm.nn.Dropout3d(probability, options)
 local output = layer(input, source)
 sm.nn.dropout(input, probability, source)
+local alpha_layer = sm.nn.AlphaDropout(probability, options)
+local feature_alpha_layer = sm.nn.FeatureAlphaDropout(probability, options)
+sm.nn.alpha_dropout(input, probability, source)
+sm.nn.feature_alpha_dropout(input, probability, source)
+sm.nn.functional.alpha_dropout(input, probability, source)
+sm.nn.functional.feature_alpha_dropout(input, probability, source)
 ```
 
 The module starts in training mode. In training it zeroes selected
@@ -55,3 +61,16 @@ behavior.
 `sm.nn.Dropout3d` applies channel-wise spatial dropout to channels-last
 `{batch, depth, height, width, channels}` tensors using the same mask/eval
 semantics.
+
+
+`sm.nn.AlphaDropout(probability, options)` and
+`sm.nn.alpha_dropout(input, probability, source)` apply alpha dropout following
+PyTorch's self-normalizing formulation with `alpha = 1.7580993408473766`, using
+the same seeded Philox generator/key source semantics as `Dropout`. Training
+preserves zero mean and unit variance by scaling survivors and applying the
+negative-saturation offset; evaluation returns the input unchanged. Modules
+support FP32, FP64, and BF16 tensors (BF16 computes in FP32 and casts back).
+`sm.nn.FeatureAlphaDropout(probability, options)` and
+`sm.nn.feature_alpha_dropout(input, probability, source)` apply one alpha-dropout
+mask per batch/channel for channels-last tensors with rank at least two
+(`{batch, ..., channels}`).

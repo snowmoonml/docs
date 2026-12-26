@@ -136,6 +136,14 @@ navigation:
         title: Classification metrics
         title-source: frontmatter
         collapsed: true
+      - folder: pages/api/eval
+        title: Evaluation harness
+        title-source: frontmatter
+        collapsed: true
+      - folder: pages/api/diagnostics
+        title: Training diagnostics
+        title-source: frontmatter
+        collapsed: true
       - folder: pages/api/notebook
         title: Notebook Lua API
         title-source: frontmatter

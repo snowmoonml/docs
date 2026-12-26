@@ -27,6 +27,14 @@ local numbers = sm.data.range(1, 10, 2)
 local tabular = sm.data.tsv("records.tsv", { header = true })
 local cycled = sm.data.cycle(source, { times = 2 })
 local taken = sm.data.take(source, 100)
+local selected = sm.data.select(source, { indices = { 1, 3, 5 } })
+local lines_written = sm.data.lines_write("records.txt", { "a", "b" })
+local json_written = sm.data.json_write("records.json", { id = 1 })
+local jsonl_written = sm.data.jsonl_write("records.jsonl", { { id = 1 } })
+local csv_written = sm.data.csv_write("records.csv", { { "a", 1 } }, { header = { "name", "count" } })
+local tsv_written = sm.data.tsv_write("records.tsv", { { "a", 1 } }, { header = { "name", "count" } })
+local raw_written = sm.data.bytes_write("tokens.bin", "raw bytes")
+local raw_source = sm.data.bytes("tokens.bin", { chunk_size = 4096 })
 local limited = sm.data.limit(source, 100)
 local skipped = sm.data.skip(source, 10)
 local filtered_mapped = sm.data.filter_map(source, {
@@ -49,9 +57,11 @@ shard:close()
 
 ## `sm.data.stream(source, options)`
 
-Returns a callable loader with `next()`, `state_dict()`, and
-`load_state_dict(state)`. It yields dense arrays of records by default
-and returns `nil` at EOF.
+Returns a callable loader with `next()`, `state_dict()`,
+`load_state_dict(state)`, and `reset()`. It yields dense arrays of records by
+default and returns `nil` at EOF. `reset()` rewinds to the source's initial
+cursor and clears exhausted state; it does not re-read the source until the next
+`next()` call.
 
 - `batch_size` defaults to 1.
 - `drop_last = true` discards a partial final batch.
@@ -76,6 +86,27 @@ On an error it retries from the same cursor. Implement readers so the
 same cursor yields the same record. Save the loader after completing
 the corresponding training update.
 
+## `sm.data.bytes(path, options)`
+
+Creates a sequential source of fixed-size raw byte-string chunks from a local
+binary file. `options.chunk_size` defaults to `4096` and must be a positive
+exact integer; the final chunk may be shorter. Set `drop_last = true` to omit
+the final short chunk from iteration. Options also accept nonempty `fingerprint`
+to replace content hashing with an external version token. The source identity
+is `bytes-v1:chunk_size=<n>:...`. Cursors are byte offsets at
+chunk boundaries (or EOF); `validate_cursor` rejects non-boundary offsets.
+`read(offset)` returns `chunk, next_offset`, detecting truncated or changed
+files, and `close()` releases the file handle and is idempotent.
+
+## `sm.data.bytes_write(path, data, options)`
+
+Atomically writes a Lua string to a binary file and returns the resolved
+destination path. `options.overwrite` (default `false`) replaces an existing
+file; `options.append = true` concatenates the bytes to existing contents and
+cannot be combined with `overwrite`. Empty appends leave existing bytes
+unchanged. Validation happens before publication; unknown options and
+non-string data raise errors.
+
 ## `sm.data.lines(path, options)`
 
 Creates a sequential source for a local file, with one string per line.
@@ -89,9 +120,10 @@ already have a verified immutable content identity and want to skip
 scanning the file. Keep the underlying file immutable while it is open.
 Pass `skip_blank = true` to skip empty lines, `max_line_bytes` to reject
 overlong physical lines, and `strip_cr = true` to remove trailing `\r`
-characters (fingerprint settings). JSONL and CSV sources
-also support both options; multiline quoted CSV fields preserve their embedded
-blank lines.
+characters (fingerprint settings). JSONL sources forward `skip_blank`,
+`max_line_bytes`, and `strip_cr`; CSV sources support `skip_blank` and
+`max_line_bytes`; multiline quoted CSV fields preserve their embedded blank
+lines.
 
 ## `sm.data.jsonl(path, options)`
 
@@ -104,8 +136,9 @@ byte offset; a blank line is invalid.
 - `max_depth` defaults to `64` and bounds nested arrays/objects.
 - `fingerprint` passes an externally verified immutable content identity
   through to the underlying line source.
-- The derived fingerprint includes the JSONL decoder version, `max_depth`, and
-  the line-source fingerprint.
+- `strip_cr = true` removes trailing carriage returns before decoding.
+- The derived fingerprint includes the JSONL decoder version, `max_depth`,
+  `strip_cr`, and the line-source fingerprint.
 
 JSON `null` records decode to the core JSON parser's `null` sentinel table;
 objects and arrays are plain Lua tables. Call `source:close()` when finished.
@@ -138,6 +171,58 @@ idempotent; later operations raise a closed-source error. Sources compose with
 `sm.data.stream`, including checkpoint restore, relocation, and fingerprint
 validation.
 
+## `sm.data.lines_write(path, records, options)`
+
+Atomically writes a dense array of strings as newline-terminated lines.
+`options` accepts boolean `overwrite` (default `false`; existing files raise)
+and boolean `append` (default `false`). `overwrite` and `append` cannot be
+combined. Records must be strings without `\n` or `\r`; empty strings write
+blank lines. With `append = true`, existing bytes are preserved and atomically
+rewritten with the new lines; if the existing file is nonempty and lacks a
+trailing newline, a separator newline is inserted before new records. Empty
+record arrays leave an existing file unchanged and create an empty file when
+absent. Returns the resolved destination path.
+
+## `sm.data.json_write(path, value, options)`
+
+Atomically writes one JSON value plus a trailing newline to `path`. `options`
+accepts boolean `overwrite` (default `false`; existing files raise), positive
+exact-integer `max_depth`, and optional non-negative exact-integer `indent`
+(pretty-printed JSON with a trailing newline). Values follow `sm.json.encode` strictness (finite
+numbers, valid UTF-8 strings, plain tables or `json.array`/`json.object`), and
+encoding happens before publication so failures leave existing files untouched.
+Returns the resolved destination path.
+
+## `sm.data.jsonl_write(path, records, options)`
+
+Atomically writes a dense array of JSON records, one compact JSON value per
+line. `options` accepts `overwrite`, `append`, and `max_depth`; records are
+validated as a dense array and encoded before atomic publication. With
+`append = true`, existing bytes are preserved, a missing trailing newline is
+inserted before new records when needed, and an empty record array leaves the
+file unchanged (creating an empty file when absent). `overwrite` and `append`
+cannot be combined. Returns the resolved destination path.
+
+## `sm.data.csv_write(path, records, options)`
+
+Atomically writes dense rows to CSV. `options` accepts `overwrite`, `append`,
+single-character `delimiter` (default `,`) and `quote` (default `"`, must differ
+from delimiter), and optional dense `header`. Cells may be strings, finite
+numbers (formatted with `%.17g`), or booleans (`true`/`false`); fields
+containing the delimiter, quote, newline, or leading/trailing whitespace are
+quoted and embedded quotes doubled. Rows and headers must be nonempty dense
+arrays. With `append = true`, existing bytes are preserved and rows are
+appended atomically; a nonempty existing file without a trailing newline gets
+a separator newline, and supplying `header` when appending to a nonempty file
+raises an error. `overwrite` and `append` cannot be combined. Returns the
+resolved destination path.
+
+## `sm.data.tsv_write(path, records, options)`
+
+Same atomic row writer as `csv_write` with a tab delimiter fixed and
+`options.delimiter` rejected; `overwrite`, `append`, `quote`, and `header` are
+accepted with the same append rules.
+
 ## `sm.data.shard(source, options)`
 
 Wraps any checkpointable source (`fingerprint()`, `initial_cursor()`, `read()`,
@@ -160,6 +245,9 @@ tensors from `tokenizer:encode(record)`.
 
 - `tokenizer` must implement `encode(text)` returning an integer array and
   `state_dict()` returning a plain table.
+- `add_special_tokens` defaults to `true` and controls whether
+  `tokenizer:encode(record, { add_special_tokens = ... })` inserts configured
+  special tokens; setting it to `false` is recorded in the derived fingerprint.
 - `max_length` optionally truncates longer token sequences and must be a
   positive exact integer; truncation is applied after special tokens.
 - `dtype` defaults to `"int64"` and may be `"int32"` or `"int64"`.
@@ -257,10 +345,14 @@ empty leading lengths are preserved. `padding_value` defaults to `0` and must
 be a valid scalar for the sequence dtype. Padding is performed under no-grad
 and returns a new detached tensor; the input values and gradients are not
 modified. `padding_side` may be `"left"` or `"right"` (default right), and
-`pad_to_multiple_of` rounds the padded length up to a positive multiple,
-`return_lengths = true` additionally returns an int64 `{count}` length tensor,
-and `return_mask = true` returns a bool `{count, max_length}` valid-token mask
-(true for real tokens). With both enabled the return order is output, lengths, mask.
+`pad_to_multiple_of` rounds the padded length up to a positive multiple.
+`max_length` caps the padded length and truncates longer sequences on the side
+selected by `truncation_side` (`"right"` default keeps the prefix, `"left"`
+keeps the suffix); lengths/masks reflect truncated lengths and
+`pad_to_multiple_of` applies after truncation. `return_lengths = true`
+additionally returns an int64 `{count}` length tensor, and `return_mask = true`
+returns a bool `{count, max_length}` valid-token mask (true for real tokens).
+With both enabled the return order is output, lengths, mask.
 
 ## `sm.data.pack_sequences(sequences, options)`
 
@@ -276,9 +368,13 @@ mask (true for non-padding slots). `return_document_ids = true` additionally
 returns an int64 `{rows, length}` tensor with one-based document IDs for each
 nonempty input sequence in input order and `0` for padding slots; empty
 sequences do not consume an ID, and an inserted separator belongs to the
-preceding document (EOS-style boundary). Requested optional results are
-returned in the order output, lengths, mask, document IDs. With all options
-enabled the return order is output, lengths, mask, document IDs.
+preceding document (EOS-style boundary). `return_position_ids = true`
+additionally returns an int64 `{rows, length}` tensor with one-based positions
+within each document; separators receive the next position of the preceding
+document, new documents restart at `1`, and padding slots are `0`. Requested
+optional results are returned in the order output, lengths, mask, document IDs,
+position IDs. With all options enabled the return order is output, lengths,
+mask, document IDs, position IDs.
 
 ## `sm.data.document_mask(document_ids, options)`
 
@@ -320,6 +416,15 @@ passing the boolean `predicate` are transformed by `map`, which must return a
 non-nil value. Requires nonempty `filter_id` and `map_id`; the derived
 fingerprint is `filter-map-v1:<filter_id>:<map_id>:<source-fingerprint>` and
 cursor validation/delegation follow filter/map contracts.
+
+## `sm.data.select(source, options)`
+
+Selects records by a dense array of positive one-based source positions,
+preserving the given order and duplicates. Fingerprint
+`select-v1:indices=<comma-separated>:<source-fingerprint>`; cursor validation
+delegates to the wrapped source. Out-of-range positions raise when read;
+descending positions rescan from the source initial cursor, so ascending
+indices are O(n) while arbitrary order remains correct and resumable.
 
 ## `sm.data.take(source, count)`
 
@@ -389,9 +494,11 @@ invalid repeat state. Fingerprint `repeat-each-v1:times=<n>:<source-fingerprint>
 ## `sm.data.window(source, options)`
 
 Yields dense arrays of `size` consecutive records sliding by `stride`
-(default `1`) until fewer than `size` records remain. Cursor stores only the
-window start source cursor; validation delegates to the wrapped source.
-Fingerprint `window-v1:size=<size>:stride=<stride>:<source-fingerprint>`.
+(default `1`). `drop_last` defaults to `true`, discarding a partial final
+window; set `drop_last = false` to yield one final partial window before EOF.
+Cursor stores the window start source cursor and validates through the wrapped
+source. Fingerprint
+`window-v1:size=<size>:stride=<stride>[:drop_last=0]:<source-fingerprint>`.
 
 
 ## `sm.data.flat_map(source, options)`

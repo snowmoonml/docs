@@ -11,7 +11,7 @@ Constructs a channels-last spatial average pooling layer.
 
 ## Parameters
 
-Uses the kernel, stride and padding rules of [MaxPool2d](/api/nn/max-pool2d). `options.count_include_pad` defaults to `true`. Set it to `false` to exclude padded positions from the denominator.
+Uses the kernel, stride, padding, and `ceil_mode` rules of [MaxPool2d](/api/nn/max-pool2d). `options.count_include_pad` defaults to `true`. Set it to `false` to exclude padded positions from the denominator.
 
 ## Returns
 

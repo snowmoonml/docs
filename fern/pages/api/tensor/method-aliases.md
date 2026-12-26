@@ -3,7 +3,7 @@ title: "Tensor method aliases"
 ---
 
 ```lua
-Tensor:isin(test_elements)
+Tensor:isin(test_elements, options)
 Tensor:amin(axes, keepdim)
 Tensor:amax(axes, keepdim)
 Tensor:absolute()

@@ -14,7 +14,8 @@ sm.nonzero(input, options)
 Tensor:nonzero(options)
 sm.argwhere(input, options)
 Tensor:argwhere(options)
-sm.isin(elements, test_elements)
+sm.isin(elements, test_elements, options)
+Tensor:isin(test_elements, options)
 ```
 
 | Operation | Parameters and result |
@@ -36,4 +37,8 @@ print(ids:argmin():get(), ids:cumsum():get(3))
 
 
 `sm.isin` returns a boolean tensor of the same shape as `elements`, indicating
-whether each element equals any flattened element of `test_elements`.
+whether each element equals any flattened element of `test_elements`. Optional
+`options.invert` (boolean, default `false`) negates the result; optional
+`options.assume_unique` (boolean) is accepted as a caller assertion without
+changing results. Empty `test_elements` returns all false (all true when
+`invert` is true).

@@ -14,4 +14,4 @@ Sets a scoped policy for built-in activation recomputation.
 
 ## Returns
 
-The callback's values. The previous policy is restored afterward. A report table counts selected `gelu` or `layer_norm` regions.
+The callback's values. The previous policy is restored afterward. A report table counts selected `gelu` or `layer_norm` regions. Inside `sm.vmap`, scoped callbacks run per example through the eager fallback.

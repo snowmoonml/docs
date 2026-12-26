@@ -3,7 +3,7 @@ title: "sm.data.log_mel"
 ---
 
 ```lua
-sm.data.log_mel(sample_rate, frame_size, hop_size, bands)
+sm.data.log_mel(sample_rate, frame_size, hop_size, bands, options)
 extract(samples, sample_count)
 ```
 
@@ -11,7 +11,13 @@ Creates a CPU log-mel feature extractor.
 
 ## Parameters
 
-Use positive integers for rate, frame size, hop size, and number of bands. The extractor takes a dense sample array and an optional logical sample count at least as large as the array.
+Use positive integers for rate, frame size, hop size, and number of bands.
+Optional `options` accepts finite `fmin` (default `0`), `fmax` (default
+Nyquist; requires `0 <= fmin < fmax <= Nyquist`), positive `power` (default `2`,
+`1` uses magnitude spectra and `2` power spectra), and positive `amin`
+(default `1e-10`, floor before natural logarithm). The extractor takes a dense
+sample array and an optional logical sample count at least as large as the
+array.
 
 ## Returns
 

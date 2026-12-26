@@ -23,9 +23,14 @@ Module:has_submodule(name)
 Module:has_module(name)
 Module:named_trainable_parameters()
 Module:num_trainable_parameters()
-Module:to(device)
+Module:to(device, dtype)
+Module:to(options)
 Module:cpu()
 Module:cuda()
+Module:float()
+Module:double()
+Module:bfloat16()
+Module:half()
 ```
 
 `train` and `eval` set the mode recursively and return the module.
@@ -46,15 +51,19 @@ field of every unique parameter and returns the module. `add_module(name,
 child)` is an alias for `register_module`. Child modules registered under
 numeric names can also be read with numeric `Module[index]` indexing.
 
-`Module:to(device)` moves every registered parameter and buffer together to
-`"cpu"`, `"cuda"`, `"metal"`, or `"rocm"` in eager mode and returns the
-module. Shared/tied tensors remain one shared destination tensor. Build
+`Module:to(target, dtype)` converts every registered parameter and buffer in
+eager mode and returns the module. `target` can be a device string (`"cpu"`,
+`"cuda"`, `"metal"`, or `"rocm"`), a floating dtype string (`"float32"`,
+`"float64"`, `"float16"`, or `"bfloat16"`), or an options table with `device`
+and/or `dtype`. Non-floating buffers keep their dtype. Shared/tied tensors
+remain one shared destination tensor and preserve gradient tracking. Build
 optimizers and attach LoRA adapters after moving, since existing external
 tensor references are not rewritten.
-
-
 `Module:cpu()` and `Module:cuda()` are shorthand forms of `Module:to("cpu")`
-and `Module:to("cuda")`.
+and `Module:to("cuda")`; `Module:float()`, `Module:double()`,
+`Module:bfloat16()`, and `Module:half()` cast parameters and floating buffers
+to `float32`, `float64`, `bfloat16`, and `float16` respectively. Invalid
+devices, non-floating dtype targets, and unknown option keys raise errors.
 
 
 `remove_parameter`, `remove_buffer`, and `remove_module` detach a named member

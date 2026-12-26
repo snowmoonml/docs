@@ -20,9 +20,14 @@ integers, matching `sm.nn.Embedding`, `cross_entropy`, and the rest of the
 engine. Vocabulary IDs are also one-based: pass a dense array of token strings
 or a table mapping each token string to a dense one-based integer ID. BPE and
 WordPiece expose `encode`, `encode_batch`, `decode`, `decode_batch`,
-`tokenize`, `convert_tokens_to_ids`, `convert_ids_to_tokens`, `token_to_id`,
+`tokenize_batch`,
+(`batch_decode` is an alias of `decode_batch` on BPE, WordPiece, and
+SentencePiece),
+`tokenize`, `normalize`, `convert_tokens_to_ids`, `convert_ids_to_tokens`, `token_to_id`,
 `id_to_token`, `vocab_size`, `get_vocab`, `state_dict`,
-`prepare_load_state_dict`, and `load_state_dict`. `encode_batch` for BPE, WordPiece, and SentencePiece supports both the legacy
+`prepare_load_state_dict`, and `load_state_dict`. `decode`, `decode_batch`, and
+`convert_ids_to_tokens` accept dense Lua ID arrays as well as 1D/2D `int32` or
+`int64` tensors. `encode_batch` for BPE, WordPiece, and SentencePiece supports both the legacy
 array-of-ID-arrays return and structured batch encoding with padding,
 truncation, attention masks, token-type IDs, and tensors on a selected device
 (see **Batch encoding** below). SentencePiece models also expose
@@ -54,8 +59,12 @@ Byte-level BPE mirrors GPT-2's pre-tokenization: contractions (`'s`, `'t`,
 `'re`, `'ve`, `'m`, `'ll`, `'d`), runs of letters, numbers, or other
 non-whitespace characters with an optional leading ASCII space, and whitespace
 runs are split before BPE merges, so merges never cross pre-token boundaries.
-`tokenize` returns token strings; `encode` maps them to IDs and validates
-`max_length`/`truncation` options (`add_special_tokens`, `max_length`,
+`normalize(text)` returns the tokenizer's raw normalizer view: BPE applies
+configured substring lowercasing (or returns text unchanged); WordPiece applies
+BERT cleanup, whitespace-to-space mapping, optional lowercasing/accent
+stripping, and CJK spacing, without matching special tokens or applying
+pre-tokenization. `tokenize` returns token strings; `encode` maps them to IDs
+and validates `max_length`/`truncation` options (`add_special_tokens`, `max_length`,
 `truncation`). `decode` accepts `{ skip_special_tokens = true }` and replaces
 invalid UTF-8 byte sequences with U+FFFD when decoding byte-level tokens.
 
@@ -244,9 +253,9 @@ the legacy behavior or structured batch output:
   of ID arrays: `{ { ... }, { ... } }`.
 - When any batch option is supplied (`padding`, `padding_side`,
   `truncation_side`, `pad_token_id`, `pad_to_multiple_of`,
-  `return_attention_mask`, `return_token_type_ids`, `return_tensors`, or
-  `device`), it returns a table `{ input_ids = ..., attention_mask = ...,
-  token_type_ids = ... }`. Fields disabled by options are omitted. Pass
+  `return_attention_mask`, `return_token_type_ids`, `return_tensors`,
+  `device`, `dtype`, `return_lengths`, or `return_special_tokens_mask`), it
+  returns a table `{ input_ids = ..., attention_mask = ..., token_type_ids = ... }`. Fields disabled by options are omitted. Pass
   `{ padding = false }` or `{ return_tensors = "lua" }` to request structured
   output without padding.
 
@@ -264,6 +273,9 @@ the legacy behavior or structured batch output:
 | `return_token_type_ids` | `true` | Boolean; returns all-zero `token_type_ids` of the padded length for single sequences. |
 | `return_tensors` | `"lua"` | `false`, `nil`, or `"lua"` returns nested Lua tables; `"tensor"` returns Snowmoon `int64` tensors of shape `{batch, padded_length}`. Variable-length rows without padding cannot be converted to tensors and raise an error. |
 | `device` | `"cpu"` | Only valid with `return_tensors = "tensor"`; selects a Snowmoon device (`cpu`, `cuda`, `metal`, or `rocm`) for all returned tensors. |
+| `dtype` | `"int64"` | `"int64"` or `"int32"`; only valid with `return_tensors = "tensor"` and applies to every returned ID/mask/type tensor. |
+| `return_lengths` | `false` | Adds `lengths` (one unpadded truncated length per row; dense table in Lua mode, 1D tensor of `dtype` in tensor mode). |
+| `return_special_tokens_mask` | `false` | Adds `special_tokens_mask` marking configured wrapper prefix/suffix special tokens as `1` and content/padding as `0`. |
 
 Only a dense non-empty array of text strings is accepted in structured mode.
 Batch encoding follows HuggingFace `tokenizers`' padding/truncation pipeline and

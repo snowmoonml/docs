@@ -13,6 +13,7 @@ title: "Devices and execution"
 - [`sm.jit`](/api/runtime/jit)
 - [`sm.matmul_precision`](/api/runtime/matmul-precision)
 - [`sm.memory.empty_cache`](/api/runtime/memory-empty-cache)
+- [`sm.memory.reset_peak`](/api/runtime/memory-reset-peak)
 - [`sm.memory.scope`](/api/runtime/memory-scope)
 - [`sm.memory.set_limit`](/api/runtime/memory-set-limit)
 - [`sm.memory.snapshot`](/api/runtime/memory-snapshot)

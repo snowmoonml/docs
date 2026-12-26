@@ -9,6 +9,7 @@ GradScaler:get_scale()
 GradScaler:scale(loss)
 GradScaler:step(optimizer, options)
 GradScaler:unscale(gradients)
+GradScaler:unscale_(optimizer)
 GradScaler:update(applied)
 GradScaler:state_dict()
 GradScaler:prepare_load_state_dict(state)
@@ -22,12 +23,22 @@ and FP32 optimizer gradients. The defaults are `initial_scale = 65536`,
 Call `scale(loss):backward()` for each microbatch at the same scale.
 `step` unscales gradient copies, checks them for nonfinite values, then
 applies the update only when they are finite. It returns whether the
-update ran and adjusts the scale. Options are `lr` and `max_grad_norm`.
-Advance step-based schedules only on a successful update.
+update ran and adjusts the scale. Options are `lr`, `max_grad_norm`, and
+`max_grad_value` (global elementwise clipping to `[-max_grad_value,
+max_grad_value]` after optional norm clipping) and `norm_type` (positive
+finite or `math.huge`, default `2`; requires `max_grad_norm`). Advance
+step-based schedules only on a successful update.
 
 Custom loops can use `unscale` with a dense gradient array and `false`
 for missing gradients. It returns `nil` on overflow. Then call
-`update(applied)`. Save the scaler as a checkpoint component with your
+`update(applied)`. `unscale_(optimizer)` instead unscales the optimizer
+parameters' `.grad` tensors in place under no-grad, returns whether every
+gradient is finite, and records that this optimizer has been unscaled.
+A following `step(optimizer)` reuses those in-place unscaled gradients (avoiding
+a second scaling), skips the update and backs off the scale when they were
+nonfinite, and otherwise applies optional clipping and the update. Calling
+`unscale_(optimizer)` twice before `step` or `update` raises; `update` clears
+the recorded state. Save the scaler as a checkpoint component with your
 optimizer. The restore methods require matching growth and backoff
 settings. `prepare_load_state_dict` validates and returns an apply closure.
 

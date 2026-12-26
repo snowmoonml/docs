@@ -7,6 +7,8 @@ sm.testing.opcheck(operator, inputs, options)
 sm.testing.gradcheck(fn, inputs, options)
 sm.testing.profile(fn, ...)
 sm.testing.profile_cuda(fn, ...)
+sm.profile(fn, ...)
+sm.profile_cuda(fn, ...)
 sm.testing.allclose(actual, expected, options)
 sm.allclose(actual, expected, options)
 Tensor:allclose(other, options)
@@ -48,7 +50,8 @@ sm.testing.gradcheck(function(value) return value * value end, { x })
 
 ## Profiling operations
 
-`profile` runs a function in eager mode and returns a report followed by
+`sm.profile` and `sm.profile_cuda` are top-level aliases of the corresponding
+`sm.testing` helpers. `profile` runs a function in eager mode and returns a report followed by
 the function's own return values. The report records CPU-clock call counts
 and inclusive/exclusive milliseconds for registered Snowmoon operations,
 including nested operations invoked by composites and backward passes.

@@ -16,6 +16,8 @@ sm.nn.poisson_nll_loss(prediction, target, options)
 sm.nn.gaussian_nll_loss(prediction, target, variance, options)
 sm.nn.multilabel_soft_margin_loss(prediction, target, options)
 sm.nn.triplet_margin_loss(anchor, positive, negative, options)
+sm.nn.triplet_margin_with_distance_loss(anchor, positive, negative, options)
+sm.nn.TripletMarginWithDistanceLoss(options)
 sm.nn.binary_cross_entropy(predictions, targets, options)
 sm.nn.hinge_loss(predictions, targets, options)
 sm.nn.multi_margin_loss(prediction, target, options)
@@ -45,7 +47,11 @@ cross-entropy over target values, optionally selecting a class `axis` and
 standard reduction. Triplet margin compares final-axis Lp distances with
 `max(0, margin + d(anchor, positive) - d(anchor, negative))`, supporting
 `p = 1 | 2 | math.huge`, `margin` (default `1`), positive `epsilon` (default
-`1e-6`), and standard reductions. Multi-margin loss operates on trailing
+`1e-6`), and standard reductions. `triplet_margin_with_distance_loss` accepts
+a custom `distance_function(anchor, other)` returning a tensor, positive
+`margin` (default `1`), boolean `swap` (default `false`, using
+`min(d(anchor,negative), d(positive,negative))`), and standard reductions; its
+default distance is `sm.nn.pairwise_distance`. Multi-margin loss operates on trailing
 classes with integer targets, summing `max(0, margin - x[y] + x[j])^p` over
 non-target classes and dividing by the class count; `p` is `1` or `2`. Regression inputs must have matching shapes and
 use FP32 or BF16. Computation returns FP32.

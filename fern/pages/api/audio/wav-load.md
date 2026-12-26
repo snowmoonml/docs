@@ -6,11 +6,12 @@ title: "sm.data.wav.load"
 sm.data.wav.load(path)
 ```
 
-Reads a mono, 16-bit PCM WAV file and decodes it.
+Reads a mono or multichannel 8/16/24/32-bit PCM or 32-bit IEEE float WAV file
+and decodes it.
 
 ## Returns
 
-`samples, sample_rate` using the [WAV decoder](/api/audio/wav-decode).
+`samples, sample_rate, channels` using the [WAV decoder](/api/audio/wav-decode).
 
 ## Errors
 

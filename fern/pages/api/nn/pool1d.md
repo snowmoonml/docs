@@ -22,4 +22,6 @@ one-element array and supports float32, float64, and bfloat16 with gradients.
 
 
 The functional forms construct and apply the matching pooling module with the
-same validation and dtype/gradient behavior.
+same validation and dtype/gradient behavior. Under
+`sm.autocast({ activations = ... })`, eligible CUDA FP32 outputs are cast to the
+selected activation storage dtype while backward gradients stay FP32.

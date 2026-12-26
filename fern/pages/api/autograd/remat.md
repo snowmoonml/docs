@@ -14,7 +14,7 @@ Wraps a region whose intermediates are recomputed during backward.
 
 ## Returns
 
-An eager callable supporting first-order gradients.
+An eager callable supporting first-order gradients. When called inside `sm.vmap`, mappable callbacks run per example through the eager fallback, so mapped remat regions match per-example loops and compose with outer `sm.grad`.
 
 ## Errors
 

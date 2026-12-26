@@ -17,4 +17,6 @@ its field stores the chosen approximation.
 
 ## Returns
 
-A tensor of the input shape. Eligible exact CUDA GELU can store the result in BF16 under autocast.
+A tensor of the input shape. Under `sm.autocast({ activations = ... })`, eligible
+FP32 CUDA outputs for both the tanh and exact forms are cast to the selected
+activation storage dtype while backward gradients remain FP32.

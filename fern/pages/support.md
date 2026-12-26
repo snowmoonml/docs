@@ -30,10 +30,10 @@ The CUDA check initializes the runtime, compiles a probe with NVRTC, and asks th
 | macOS on Apple Silicon, CPU | Source build, CPU suite, clean LuaRocks install, and fresh-process training resume. |
 | Apple M1, Metal | FP32 device parity and a matched one-epoch MNIST run. |
 | Linux, CPU | Source build, CPU suite, and standalone training checks on Linux hosts. |
-| NVIDIA T4, compute 7.5 | CUDA FP32 suite and fresh-process checkpoint testing with CUDA 12.6.3. |
-| NVIDIA A10G, compute 8.6 | CUDA operator and training checks, FP32 and BF16 paths, and exact resume fixtures. Benchmark runs cover CUDA 12.6 and 13.5. |
+| NVIDIA T4, compute 7.5 | CUDA FP32 suite, fresh-process checkpoint testing, and representative linalg/attention/KV-cache/ONNX/autograd/vmap/long-context regression suite on driver 620.70.10. |
+| NVIDIA A10/A10G, compute 8.6 | CUDA operator and training checks, FP32 and BF16 paths, exact resume fixtures, and representative regression suite. Four A10Gs ran context-parallel ring/all-gather attention and Llama training parity. |
 | Two NVIDIA A10Gs | NCCL data parallelism, sharded AdamW, and rank-local checkpoint restore. |
-| NVIDIA L4 and B200 | L4 ran the Speech Commands model-quality checks. B200 ran the CUDA operator suite and matching training-update checks with CUDA 13.5. |
+| NVIDIA A100, H100, L4, and B200 | A100/H100 (8.0/9.0), L4 (8.9), and B200 (10.0) ran the representative linalg/decomposition/attention (incl. tiled BF16 opt-in)/KV-cache/ONNX/autograd/vmap/long-context suite on driver 620.70.10; L4 also ran the Speech Commands model-quality checks. T4 (7.5) ran the same suite with the expected unsupported-hardware path for tiled attention. Other driver branches remain unverified. |
 
 Focused dispatch checks on T4 and A10G used CUDA runtime and NVRTC 12.6 with driver API 13.5. Both devices matched the small CPU CTC fixture on the default CPU and opt-in device alignment paths. Both exercised the long-context attention threshold and explicit BF16 tensor products. The A10G exercised tiled training and the BF16 precision scopes. The T4 checked the corresponding unsupported-hardware errors. [CTC loss](/api/nn/ctc-loss) · [Attention](/api/nn/attention) · [Matmul precision](/api/runtime/matmul-precision)
 

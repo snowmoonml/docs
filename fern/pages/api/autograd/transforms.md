@@ -8,6 +8,9 @@ sm.jvp(fn, primals, tangents)
 sm.vmap(fn, options)
 ```
 
+`sm.grad(fn, options)` differentiates scalar losses and supports `argnums` like
+`value_and_grad`, returning only the selected gradients in order.
+
 `value_and_grad` returns a callable. A call returns the scalar loss and a
 dense array of gradients, without accumulating into tensor `.grad` fields.
 By default it differentiates all tensor arguments. Set `argnums` to one
@@ -51,12 +54,19 @@ must be independent of mapped inputs. Mapped inputs must share a batch length.
 Automatic batching covers elementwise/reduction/view/indexing primitives,
 C2 movement/indexing composites (`roll`, `flip`, `tril`/`triu`, `repeat_interleave`,
 `index_select`, `searchsorted`, `one_hot`), and spatial primitives used by
-`Conv1d`/`Conv2d`/`Conv3d`, transposed convolutions, and 2D/3D pooling:
-the mapped batch axis is flattened with each primitive's native batch axis
-inside the batching rule, preserving per-example results, gradients, JIT
-composition, and `out_axes` behavior. Eager-only dynamic-shape ops such as
+`Conv1d`/`Conv2d`/`Conv3d`, transposed convolutions, 2D/3D pooling, direct
+1D/3D unfold/fold modules, and reflection/replication/circular padding
+(1D/2D/3D): the mapped batch axis is flattened with each primitive's native
+batch axis inside the batching rule, preserving per-example results, gradients,
+JIT composition, and `out_axes` behavior. Bidirectional layers such as
+`nn.bilinear` also support mapped inputs. Eager-only dynamic-shape ops such as
 `masked_select` and `bincount` reject `vmap` with explicit errors; mapping
-`depthwise2d` weights is likewise unsupported.
+`depthwise2d` weights is likewise unsupported. Automatic batching also covers
+`unsqueeze`/`squeeze` (preserving the mapped axis), recurrent zero-state
+creation for `RNN`/`GRU`/`LSTM` and cell modules, fixed-capacity `nonzero`
+(`nonzero_fixed`) via per-example packing, and linalg composites built from
+batched primitives such as `inv`, `det`, `qr`, `svd`, `eigh`, `pinv`,
+`matrix_power`, `solve`, and `solve_triangular`.
 
 ```lua
 local sm = require("snowmoon")

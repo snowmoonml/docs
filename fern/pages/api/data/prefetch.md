@@ -8,6 +8,10 @@ local loader = sm.data.prefetch(source, {
     map_id = "decode-v1",
     workers = 2,
 })
+Prefetch:reset()
+Prefetch:state_dict()
+Prefetch:prepare_load_state_dict(state)
+Prefetch:load_state_dict(state)
 local inputs, targets = loader()
 loader:close()
 ```
@@ -43,3 +47,7 @@ from its inputs and use explicit keys for randomized augmentation.
 The loader owns advancement of the source while in use. A failed batch
 raises an error without advancing the saved cursor. Call again to retry.
 Workers stop when the loader reaches EOF or when you call `close()`.
+`loader:reset()` stops active workers, restores the source to the loader's
+initial checkpoint state, clears queued work, and makes the first batch
+available again without reading ahead. It is also valid after EOF or a failed
+batch; a closed loader rejects it.
