@@ -36,6 +36,10 @@ pnpm check:docs
 pnpm check:engine ../snowmoon-engine
 ```
 
+To record the docs checks alongside a candidate's package, CPU, and pinned
+pretrained checks, run `sh scripts/verify.sh --full --release --pretrained`
+from the engine checkout with Node 24 and pnpm on `PATH`.
+
 CI checks internal links and heading anchors in the built site. The engine
 check needs a local engine checkout with its pinned LuaJIT built. It compares
 the API reference against that checkout and runs selected Lua examples using

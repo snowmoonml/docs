@@ -24,7 +24,7 @@ A scalar Tensor on the logits device. Each sample's negative log-likelihood is d
 | CUDA, default | The logits are copied to the CPU for alignment. The scalar loss and the logits gradient return to CUDA. |
 | CUDA with `SNOWMOON_CTC_CUDA=1` | Alignment runs on the GPU for batches up to 65,535 samples. Larger batches use the CPU path. Set the variable before loading Snowmoon. |
 
-The loss stays on the logits device in every case. Greedy decoding uses the CPU. [CTC decoding](/api/nn/ctc-decode). Static Lua targets/lengths can be exported to ONNX opset 18; runtime training remains eager-only.
+The loss stays on the logits device in every case. Greedy decoding uses the CPU. [CTC decoding](/api/nn/ctc-decode). Static Lua targets/lengths can be exported to ONNX opset 18; runtime training remains eager-only. Reverse-mode, forward-mode (`sm.jvp`), Hessian-vector products, and reverse differentiation through a forward-mode derivative use a differentiable log-space trellis fallback for eager transforms (with finite unreachable-state guards), so CTC supports higher-order autograd in addition to first-order alignment gradients.
 
 ## Errors
 

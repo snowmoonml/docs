@@ -70,9 +70,14 @@ Continue with [checkpointing](/checkpoints) to save training state or
 pick a [dataset example](/examples) for a larger model.
 Look up [layer shapes and optimizer defaults](/nn-reference) as you adapt the model.
 
-## GPT-2, BERT, DistilBERT, and Llama pretrained state mapping
+## GPT-2, BERT, DistilBERT, GPT-J, OPT, GPT-NeoX, T5, and Llama pretrained state mapping
 
-The engine includes local HuggingFace config/state-dict adapters:
+The engine includes local HuggingFace config/state-dict adapters. Their
+`save_pretrained(model, directory, options)` exporters stage the full file set
+(config, single/sharded Safetensors files, and index metadata) in a temporary
+sibling directory, then atomically replace the target directory while preserving
+unrelated existing files such as tokenizer assets; failed or interrupted writes
+leave the previous directory untouched and remove staging files.
 
 - `require("examples.gpt2.gpt2_model")` exposes `config_from_hf(config)`,
   `new(config, device)`, `load_hf_weights(model, path_or_tensors)`,
@@ -164,21 +169,54 @@ The engine includes local HuggingFace config/state-dict adapters:
   (`config_from_hf`, `new`, `load_hf_weights`, `hf_tensors`, `save_pretrained`,
   `from_pretrained`) for HuggingFace OPT causal decoders: learned positional
   embeddings with the OPT offset, `word_embed_proj_dim` input/output
-  projections when it differs from `hidden_size`, pre-LayerNorm decoder layers,
-  tied/untied LM heads, padding masks, KV-cache prefill/decode, compiled
-  forwards, `float32`/`float64` dtype selection, and Safetensors/sharded
-  weights. Deterministic training/resume is available via
+  projections when it differs from `hidden_size`, pre- and post-LayerNorm
+  decoder layers, tied/untied LM heads, KV-cache prefill/decode, and compiled
+  forwards. F16 Safetensors weights widen on import. Forward padding masks
+  use zero or `false` for valid keys. During cached decoding, a mask covering
+  only the new chunk assumes the cached prefix is valid. Supply the full key
+  mask when the cached prefix includes padding. The dropout-free training
+  CLI supports deterministic resume via
   `luajit examples/opt/train.lua --model DIR --data FILE --steps N ...`, and
   cached greedy/sampling generation via `luajit examples/opt/generate.lua
   --model DIR --tokenizer-dir DIR --prompt TEXT ...`.
+- `require("examples.gpt_neox.gpt_neox_model")` provides GPT-NeoX causal
+  decoder config/weight mapping (`config_from_hf`, `new`, `load_hf_weights`,
+  `hf_tensors`, `save_pretrained`, `from_pretrained`) for HuggingFace GPT-NeoX
+  checkpoints: interleaved QKV projection weights with biases, split-half
+  partial rotary embeddings, parallel or sequential residual blocks with
+  LayerNorm, ReLU/GELU/GELU-new/SiLU/tanh/SELU MLP activations, and tied or
+  untied output heads. Real HF checkpoint derived buffers (`attention.bias`,
+  `attention.masked_bias`, and `rotary_emb.inv_freq`) are validated and
+  accepted on import while export writes the trainable/inference state.
+  `examples/gpt_neox/generate.lua` runs cached greedy/sampling generation and
+  `examples/gpt_neox/train.lua` trains/resumes deterministic next-token runs
+  with exact sampler v2, model/tokenizer/data/precision identity pinning, and
+  context-preserving export. The independent NumPy fixture covers logits,
+  masks, cache split parity, compiled forwards, and persistence.
+- `require("examples.t5.t5_model")` provides T5 encoder-decoder config/weight
+  mapping (`config_from_hf`, `new`, `load_hf_weights`, `hf_tensors`,
+  `save_pretrained`, `from_pretrained`) for HuggingFace T5 checkpoints:
+  shared word embeddings, relative-position bucket bias, RMSNorm, pre-norm
+  encoder/decoder blocks with cross-attention, ReLU or gated-GELU dense FFNs,
+  tied/untied LM heads, source/decoder padding masks, KV-cache prefill/decode
+  parity, and `float32`/`float64` configs. `examples/t5/generate.lua`
+  runs cached greedy/sampling generation with `--temperature`, `--top-k`,
+  `--top-p`, penalties, stop options, context override, and FP32/FP64
+  selection. `examples/t5/train.lua` trains from `source<TAB>target` TSV pairs
+  with deterministic exact sampler v2 sequencing, model/tokenizer/data/precision
+  identity checkpoint pinning, fresh-process resume, relocation, and
+  architecture-preserving Safetensors export. An independent NumPy fixture
+  covers encoder-decoder logits, masks, cache split parity, compiled forwards,
+  and persistence.
 - `require("examples.llama.llama_model")` provides the Llama config/weight
   mapping with RoPE/rope-scaling, GQA, tied embeddings, optional biases, and
   context-parallel document IDs; Llama also supports `float32`, `float64`, and
   `bfloat16` configs. The same adapter accepts HuggingFace `qwen2` configs
   (Qwen2's q/k/v projection biases with no o_proj bias) and `mistral` configs
-  (no projection biases, `head_dim`, and full causal attention matching
-  Transformers eager/SDPA behavior; Qwen2 `use_sliding_window = true` is
-  rejected and Mistral flash-attention sliding-window behavior is not applied).
+  (no projection biases, explicit `head_dim`, and causal attention bounded by
+  `sliding_window` when configured). Qwen2 currently requires
+  `use_sliding_window = false`. The generation CLI retains the full KV cache
+  for Mistral while applying the configured attention window.
   Both preserve `model_type` and their projection-bias layout through
   `save_pretrained`/`from_pretrained`, support KV-cache prefill/decode parity,
   and work with `examples/llama/train.lua` and `examples/llama/generate.lua`

@@ -218,10 +218,7 @@ operations, so they support JIT and ONNX export in addition to autograd.
 `sm.linalg.diag_embed(input, options)` embeds a vector `{..., n}` into a
 batched matrix with optional `offset` (default `0`) and optional `dim1`/`dim2`
 (provided together, distinct one-based output axes; negative axes count from the
-end) selecting where the two matrix axes are placed. `sm.linalg.cross(left, right, options)` computes the 3D cross product along `options.dim` (default last axis; positive or negative one-based axis, or a numeric third argument). `sm.linalg.diagonal(input, options)` extracts a diagonal with optional `offset`; `options.dim1`/`options.dim2` (provided together, distinct one-based axes, negative axes accepted) select non-trailing axes and preserve remaining axes in order before the appended diagonal. `sm.linalg.diagflat(input, options)` flattens input and embeds it as a diagonal. `sm.linalg.svdvals(input, options)` returns SVD singular values, `sm.linalg.eigvalsh(input, options)` returns symmetric eigenvalues, and `sm.linalg.orth(input)` returns the reduced QR orthonormal basis. `sm.linalg.vector_norm(input, options)` computes `ord = 0`, any finite nonzero `ord` (including negative finite orders with NumPy's `(sum(abs(x)^ord))^(1/ord)` definition), `math.huge`, or `-math.huge` norms with optional `axis` (single one-based axis or dense array of unique axes; negative axes count from the end) and `keepdim`; `ord = 0` counts nonzeros. `sm.linalg.matrix_norm(input, options)` computes `"fro"`, `1`, `-1`, `2`, `-2`, `"nuc"`, `inf`, or `-inf` matrix norms with optional `keepdim` (retaining two size-one matrix axes when true) and optional `dim = { row_axis, col_axis }` for arbitrary distinct axes. `"nuc"` sums singular values while `2`/`-2` take the largest/smallest singular value via the SVD composition. `sm.linalg.cholesky_inverse(factor, options)` returns the inverse of a positive-definite matrix from its Cholesky factor (`options.upper = true` accepts an upper factor). It builds the identity from factor-derived one-based indices, so batched/reversed factor inputs are traceable through `sm.jit`, `sm.vmap`, autograd, and ONNX export without calling the eager `linalg.eye` constructor. Contiguous untracked CPU calls use a direct triangular-factor inverse backend with one output allocation; tracked, transform, non-contiguous, or CUDA calls use the differentiable composition path. Pass `options.refine = N` (a
-non-negative exact integer) to perform N iterative refinement steps while
-reusing the factorization; refined solves use the composition path and preserve
-gradients/JIT. `sm.linalg.polar(input)` returns unitary and Hermitian factors via SVD; `sm.linalg.vander(input, options)` builds Vandermonde matrices; `sm.linalg.matrix_exp(input, options)` computes the matrix exponential using
+end) selecting where the two matrix axes are placed. `sm.linalg.cross(left, right, options)` computes the 3D cross product along `options.dim` (default last axis; positive or negative one-based axis, or a numeric third argument). `sm.linalg.diagonal(input, options)` extracts a diagonal with optional `offset`; `options.dim1`/`options.dim2` (provided together, distinct one-based axes, negative axes accepted) select non-trailing axes and preserve remaining axes in order before the appended diagonal. `sm.linalg.diagflat(input, options)` flattens input and embeds it as a diagonal. `sm.linalg.svdvals(input, options)` returns SVD singular values, `sm.linalg.eigvalsh(input, options)` returns symmetric eigenvalues, and `sm.linalg.orth(input)` returns the reduced QR orthonormal basis. `sm.linalg.vector_norm(input, options)` computes `ord = 0`, any finite nonzero `ord` (including negative finite orders with NumPy's `(sum(abs(x)^ord))^(1/ord)` definition), `math.huge`, or `-math.huge` norms with optional `axis` (single one-based axis or dense array of unique axes; negative axes count from the end) and `keepdim`; `ord = 0` counts nonzeros. `sm.linalg.matrix_norm(input, options)` computes `"fro"`, `1`, `-1`, `2`, `-2`, `"nuc"`, `inf`, or `-inf` matrix norms with optional `keepdim` (retaining two size-one matrix axes when true) and optional `dim = { row_axis, col_axis }` for arbitrary distinct axes. `"nuc"` sums singular values while `2`/`-2` take the largest/smallest singular value via the SVD composition. `sm.linalg.cholesky_inverse(factor, options)` returns the inverse of a positive-definite matrix from its Cholesky factor (`options.upper = true` accepts an upper factor). It builds the identity from factor-derived one-based indices, so batched/reversed factor inputs are traceable through `sm.jit`, `sm.vmap`, autograd, and ONNX export without calling the eager `linalg.eye` constructor. Contiguous untracked CPU calls use a direct triangular-factor inverse backend with one output allocation; tracked, transform, non-contiguous, or CUDA calls use the differentiable composition path. `sm.linalg.polar(input)` returns unitary and Hermitian factors via SVD; `sm.linalg.vander(input, options)` builds Vandermonde matrices; `sm.linalg.matrix_exp(input, options)` computes the matrix exponential using
 scaling-and-squaring with a Taylor polynomial. By default it computes the
 scaling from the max absolute entry (eager-only). Passing non-negative exact
 integer `options.scaling` (explicit power-of-two scaling) and optional
@@ -367,9 +364,10 @@ device, and dtype; `right_hand_side` may be a vector or matrix with matching
 batch dimensions. Pass `options = { transpose = true }` to solve
 `A^T x = b` using `P @ L @ U` (`U^T`, `L^T`, then `P`). `options` rejects
 unknown keys and non-boolean `transpose`. Contiguous untracked CPU calls use a
-direct one-result-allocation solver (including transposed and batched solves);
-tracked, transform, non-contiguous, non-finite, and CUDA calls use the
-differentiable composition path. `sm.lu_solve` is a top-level alias.
+direct one-result-allocation solver (including transposed, batched, shared-RHS,
+and right-aligned broadcast-RHS solves); tracked, transform, non-contiguous,
+non-finite, and CUDA calls use the differentiable composition path.
+`sm.lu_solve` is a top-level alias.
 
 `sm.linalg.lstsq(matrix, right_hand_side, options)` returns the minimum-norm
 least-squares solution `pinv(matrix) * right_hand_side` for vector or matrix
@@ -501,29 +499,40 @@ product of rank-1 vectors, and `mm`/`mv`/`bmm` are validated rank-2, rank-2
 by rank-1, and rank-3 batched matrix-product shortcuts.
 
 
-`sm.linalg.cg(matrix, right_hand_side, options)` solves a symmetric
-positive-definite system with eager conjugate gradient iterations, returning
-the solution vector, iteration count, and final residual norm. Options accept
+`sm.linalg.cg(matrix, right_hand_side, options)` solves symmetric
+positive-definite systems with eager conjugate gradient iterations. `matrix`
+may be a 2D square matrix or a batched matrix `{..., n, n}`; `right_hand_side`
+may be a vector `{..., n}` or matrix `{..., n, k}` whose leading batch axes
+right-align and broadcast to the matrix batch dimensions (vector right-hand
+sides may omit batch axes; shared matrix right-hand sides use explicit size-1
+leading batch axes). It returns the
+solution (same vector/matrix shape convention), the maximum iteration count
+across solved systems, and the maximum final residual norm. Options accept
 `max_iterations` (default `max(1, 4*n)`), `tolerance` (relative residual
-threshold, default `1e-6`), `x0` (optional initial-guess vector matching the
-matrix shape/device/dtype; warm starts return zero iterations when already
-converged), and `preconditioner` (`"jacobi"` diagonal inverse or a callable
-`M^{-1}(r)` returning a matching vector tensor). Jacobi requires positive
-finite diagonal entries; callable preconditioners are validated for shape,
-device, dtype, and positive-definite inner product. Inputs must be
-float32/float64 on the same device; JIT capture and replay are rejected.
+threshold, default `1e-6`), `x0` (optional initial-guess vector/matrix matching
+the right-hand-side shape and allowing the same batch broadcasting; warm starts
+return zero iterations when already converged), and `preconditioner` (`"jacobi"`
+diagonal inverse or a callable `M^{-1}(r)` applied to each system vector).
+Jacobi requires positive finite diagonal entries; callable preconditioners are
+validated for shape, device, dtype, and positive-definite inner product.
+Inputs must be float32/float64 on the same device; JIT capture and replay are
+rejected.
 
 `sm.linalg.bicgstab(matrix, right_hand_side, options)` solves a general
-(non-symmetric) square system with eager BiCGSTAB iterations, returning the
-solution vector, iteration count, and final residual norm. Options accept
+(non-symmetric) square system with eager BiCGSTAB iterations. `matrix` may be a
+2D square matrix or batched `{..., n, n}` matrix; `right_hand_side` may be a
+vector `{..., n}` or matrix `{..., n, k}` with right-aligned/broadcast batch
+axes (shared vector RHS may omit batch axes; shared matrix RHS uses explicit
+size-1 leading batch axes). It returns the solution, maximum iteration count,
+and maximum final residual norm across systems. Options accept
 `max_iterations` (default `max(1, 4*n)`), `tolerance` (relative residual
-threshold, default `1e-6`), `x0` (optional matching initial-guess vector), and
-`preconditioner` (`"jacobi"` diagonal inverse or a callable `M^{-1}(r)`
-returning a matching vector tensor). Jacobi requires nonzero finite diagonal
-entries; breakdowns on zero/non-finite inner products or recurrences raise an
-explicit `linalg.bicgstab breakdown` error. Inputs must be float32/float64 on
-the same device; JIT capture and replay are rejected. The final residual norm
-is computed from `b - A*x` in the original units.
+threshold, default `1e-6`), `x0` (optional matching initial guess with the same
+broadcasting rules), and `preconditioner` (`"jacobi"` diagonal inverse or a
+callable `M^{-1}(r)` applied to each system vector). Jacobi requires nonzero
+finite diagonal entries; breakdowns on zero/non-finite inner products or
+recurrences raise an explicit `linalg.bicgstab breakdown` error. Inputs must be
+float32/float64 on the same device; JIT capture and replay are rejected. The
+final residual norm is computed from `b - A*x` in the original units.
 
 `sm.linalg.svdvals` and `sm.linalg.eigvalsh` use direct eager CPU
 values-only Householder/Jacobi/QL paths for contiguous untracked inputs (small
@@ -534,12 +543,16 @@ values in the original units.
 
 `sm.linalg.gmres(matrix, right_hand_side, options)` solves a general square
 system with restarted GMRES using right preconditioning and eager residual
-minimization. Options accept `max_iterations` (default `max(1, 4*n)` total
-Arnoldi iterations), `restart` (default `min(n, 20)`, positive exact integer
-with an effective maximum of `n`),
+minimization. `matrix` may be 2D or batched `{..., n, n}` and
+`right_hand_side` may be a vector or matrix with the same right-aligned/
+broadcast batch rules as `sm.linalg.bicgstab`, returning the solution, maximum
+iteration count, and maximum final residual norm across systems. Options accept
+`max_iterations` (default `max(1, 4*n)` total Arnoldi iterations), `restart`
+(default `min(n, 20)`, positive exact integer with an effective maximum of `n`),
 `tolerance` (relative residual threshold, default `1e-6`), `x0` (optional
-matching initial-guess vector), and `preconditioner` (`"jacobi"` diagonal
-inverse or a callable `M^{-1}(r)` returning a matching vector tensor).
+matching initial guess with the same broadcasting rules), and `preconditioner`
+(`"jacobi"` diagonal inverse or a callable `M^{-1}(r)` applied to each system
+vector).
 Jacobi requires nonzero finite diagonal entries; a zero Hessenberg diagonal
 raises `linalg.gmres breakdown: singular Hessenberg matrix`. Inputs must be
 float32/float64 on the same device; JIT capture and replay are rejected.

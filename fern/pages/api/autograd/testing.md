@@ -91,9 +91,12 @@ each registered operation and the whole call, synchronizes the stream once, and
 reports per-operation call counts and inclusive/exclusive GPU milliseconds in
 `operations` plus `total_gpu_ms`, CPU launch wall time `total_cpu_ms`, and tensor-allocation
 totals/direct per-op `allocations`/`allocated_bytes`, plus
-`lua_heap_kb_before`/`lua_heap_kb_after`/`lua_heap_kb_delta` and CUDA allocator
-snapshot tables `memory_before`/`memory_after` (allocated/reserved/peak
-counters reported by the CUDA allocator) captured around the call. Metadata/view operations
+`lua_heap_kb_before`/`lua_heap_kb_after`/`lua_heap_kb_delta`, process CPU tensor
+storage counters (`tensor_allocated_bytes_before`/`_after`/`_delta`,
+`tensor_peak_allocated_bytes_before`/`_after`, and
+`tensor_allocations_before`/`_after`), and CUDA allocator snapshot tables
+`memory_before`/`memory_after` (allocated/reserved/peak counters reported by
+the CUDA allocator) captured around the call. Metadata/view operations
 report zero GPU time without recording events, avoiding view-event overhead in
 the timeline. Event-recording overhead makes very small
 kernels appear larger; use it to compare relative GPU costs and nested op

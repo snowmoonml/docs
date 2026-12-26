@@ -95,7 +95,10 @@ one-based-to-zero-based index conversion, fixed-capacity `nonzero_fixed` via
 `NonZero`+`Transpose`/`Shape`+`Slice`+`Pad`/`Concat`/`Reshape`,
 `masked_scatter` via dynamic `NonZero`+`Range`+`Gather`+`ScatterElements` over
 the flattened target (supporting broadcast masks and unused trailing source
-elements),
+elements), 1D max/average/adaptive pooling, 1D/2D reflection/replication/circular
+geometric padding, 1D reflection/replication/circular padding, `tensorinv`,
+`normalize`, a full tiny GPT-NeoX forward fixture, and a full tiny T5
+encoder-decoder forward fixture,
 `embedding_bag`/`weighted_embedding_bag` via gathered rows, a static bag
 membership matrix and `MatMul`/`ReduceSum` (float32 and float64 weights),
 gather/embedding lookups including zero-padding rows and float64, `reduce-min`/`reduce-max` backed `all`/`any`,
@@ -117,8 +120,8 @@ Recurrent default states lower to static zero initializers for
 `RNN`/`GRU`/`LSTM` and cells. Linalg lowerings cover `diag`/`diag_embed`,
 partial-pivoting `lu`, traceable `qr` (`mode="r"`, reduced and complete),
 `det`/`inv`/`slogdet`/`pinv`/`matrix_rank`/`matrix_norm`/`vector_norm`/`cross`,
-`cholesky`, `solve`, `lstsq`, `svd`, `eigh`, `polar`, `vander`,
-`solve_triangular`, `cholesky_solve`, traceable
+`cholesky`, `solve`, `lstsq`, `svd`, `eigh`, `polar`, `vander`, `einsum`,
+`multi_dot`, `orth`, `solve_triangular`, `cholesky_solve`, traceable
 `cholesky_inverse` (factor-derived identity), explicit-scaling
 `matrix_exp`, `cond`, `lu_solve`, `diagflat`, `cov`/`corrcoef` (including
 weighted captures), and `block_diag`; also covered are `cummax`/`cummin`,

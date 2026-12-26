@@ -53,6 +53,13 @@ luajit benchmarks/stage4/infrastructure.lua cpu
 luajit benchmarks/stage4/infrastructure.lua cuda
 ```
 
+`benchmarks/stage4/packing_budget.lua` compares one packed sequence with
+document-isolation masks and reset positions against unpacked per-document
+sequences at exactly matched optimizer steps and active-target counts. It
+asserts initial losses and parameter gradients match before running paired
+updates, then checks final loss parity. Use it to verify that a packing decision
+is made at the same active-token budget rather than comparing unequal runs.
+
 The workload records health/provenance JSON, preflight publication-probe
 evidence, checkpoint publication/resume atomicity checks, temporary-file
 Safetensors and JSONL throughput, stream/allocator latency, and (on CUDA)
