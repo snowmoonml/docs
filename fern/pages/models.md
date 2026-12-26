@@ -70,7 +70,7 @@ Continue with [checkpointing](/checkpoints) to save training state or
 pick a [dataset example](/examples) for a larger model.
 Look up [layer shapes and optimizer defaults](/nn-reference) as you adapt the model.
 
-## GPT-2 and Llama pretrained state mapping
+## GPT-2, BERT, DistilBERT, and Llama pretrained state mapping
 
 The engine includes local HuggingFace config/state-dict adapters:
 
@@ -87,10 +87,114 @@ The engine includes local HuggingFace config/state-dict adapters:
   `model` is a module callable under `sm.jit(model)` for tensor-only forwards.
   Cached generation is available via
   `luajit examples/gpt2/generate.lua --model DIR --prompt TEXT [--tokenizer-dir DIR] [--context N]`
-  with the same greedy/sampling, penalty, stop, seed, and CUDA precision options
-  as the Llama/TinyStories generators.
+  with the same greedy/sampling, penalty, stop, seed, and precision options
+  (`float32`, `float64`, and CUDA `bfloat16`/`bfloat16_activations`) as the
+  Llama/TinyStories generators. Deterministic next-token training with
+  AdamW/step checkpointing and fresh-process resume is available via
+  `luajit examples/gpt2/train.lua --model DIR --data FILE --steps N
+  [--checkpoint PATH] [--resume PATH] [--output DIR] [--device cpu|cuda]
+  [--precision float32|float64]`. Without `--precision` training uses the
+  model config dtype; `--precision float32` or `float64` casts the loaded
+  model/weights to that dtype, and checkpoints record the training precision
+  (resuming with a different precision is rejected as a model/precision
+  mismatch).
+  Window sampling uses an exact uint64 31-bit LCG (sampler version 2) with
+  bounds covering the minimum `context + 1`-token corpus and both endpoints;
+  checkpoints record model-config, tokenizer-state, raw-corpus/encoded-token
+  stream, and sampler identity so changed artifacts are rejected while
+  directory relocation with matching identity is allowed. Legacy checkpoints
+  without the versioned identity/sampler fields are rejected for an explicit
+  restart. `save_pretrained` preflights the complete output set (weights,
+  sharded shards, index, and config), rejects directory targets and
+  overwrite-disabled collisions before writing, and publishes config
+  atomically after weights.
+- `require("examples.bert.bert_model")` provides BERT config/weight mapping
+  (`config_from_hf`, `new`, `new_mlm`, `new_for_sequence_classification`,
+  `new_for_token_classification`, `new_for_question_answering`,
+  `load_hf_weights`, `hf_tensors`, `save_pretrained`, `from_pretrained`) for
+  absolute-position BERT encoders, `BertForMaskedLM`,
+  `BertForSequenceClassification`, `BertForTokenClassification`, and
+  `BertForQuestionAnswering` (start/end span logits): word/position/
+  token-type embeddings, bidirectional post-LayerNorm attention blocks,
+  GELU/other activations, key-padding and pairwise masks (Snowmoon
+  zero-allowed/nonzero-blocked convention), pooler output, tied MLM decoder
+  head, `bert.`/`classifier.` HF tensor mapping, automatic architecture
+  detection or `sequence_classification = true` / `token_classification = true`
+  / `question_answering = true` loading, and Safetensors/sharded weights. BERT
+  adapters support `float32`, `float64`, and `bfloat16`. The masked-LM example
+  replaces selected tokens with deterministic random vocabulary IDs and
+  stores active dropout generators for fresh-process resume. Run
+  `luajit examples/bert/train_mlm.lua --model DIR --data FILE --steps N
+  [--checkpoint PATH] [--resume PATH] [--output DIR] [--device cpu|cuda]
+  [--precision float32|float64] [--mask-prob P]`. Checkpoints created with
+  active dropout before generator state was saved cannot reproduce an exact
+  restart. Export refuses to replace an existing config without
+  `--overwrite` and records the architecture of the exported head. BERT
+  sequence-classification training/resume is available through
+  `luajit examples/bert/train_classifier.lua --model DIR --tokenizer-dir DIR
+  --data FILE --steps N [--precision float32|float64]` with one
+  `label<TAB>text` example per line, zero-based labels, `pad_token_id = 0`,
+  deterministic sampler identity, tokenizer/model/data/precision checkpoint
+  pinning, context/truncation, and architecture-preserving Safetensors export.
+  The same CLI auto-detects DistilBERT directories (`model_type = "distilbert"`)
+  and trains/resumes `DistilBertForSequenceClassification` with the same
+  identity, padding, precision, and export contract.
+- `require("examples.bert.distilbert_model")` provides DistilBERT
+  config/weight mapping (`config_from_hf`, `new`,
+  `new_for_sequence_classification`, `load_hf_weights`, `hf_tensors`,
+  `save_pretrained`, `from_pretrained`) for the encoder and sequence
+  classification head. It supports word and learned/sinusoidal position
+  embeddings, LayerNorm epsilon `1e-12`, multi-head post-LayerNorm attention
+  with key-padding masks, ReLU/GELU/SiLU FFN activations, `pre_classifier.`/
+  `classifier.` HF tensor mapping (including `distilbert.` classifier
+  checkpoints), Safetensors/sharded weights, and `float32`/`float64` inference.
+  The independent NumPy fixture covers encoder/classifier parity, persistence,
+  and compiled `sm.jit` forwards.
+- `require("examples.gptj.gptj_model")` provides GPT-J config/weight mapping
+  (`config_from_hf`, `new`, `load_hf_weights`, `hf_tensors`, `save_pretrained`,
+  `from_pretrained`) for the HuggingFace GPT-J causal decoder: learned word
+  embeddings, sinusoidal interleaved rotary positions (including partial
+  `rotary_dim`), parallel attention/MLP residual blocks, GELU/ReLU/SiLU/tanh
+  activations, biased `lm_head`, tied/untied embeddings, KV-cache prefill/decode,
+  `float32`/`float64`/`bfloat16`, and Safetensors/sharded weights. Deterministic
+  training/resume is available via `luajit examples/gptj/train.lua --model DIR
+  --data FILE --steps N ...`, and cached greedy/sampling generation via
+  `luajit examples/gptj/generate.lua --model DIR --prompt TEXT ...`.
+- `require("examples.opt.opt_model")` provides OPT config/weight mapping
+  (`config_from_hf`, `new`, `load_hf_weights`, `hf_tensors`, `save_pretrained`,
+  `from_pretrained`) for HuggingFace OPT causal decoders: learned positional
+  embeddings with the OPT offset, `word_embed_proj_dim` input/output
+  projections when it differs from `hidden_size`, pre-LayerNorm decoder layers,
+  tied/untied LM heads, padding masks, KV-cache prefill/decode, compiled
+  forwards, `float32`/`float64` dtype selection, and Safetensors/sharded
+  weights. Deterministic training/resume is available via
+  `luajit examples/opt/train.lua --model DIR --data FILE --steps N ...`, and
+  cached greedy/sampling generation via `luajit examples/opt/generate.lua
+  --model DIR --tokenizer-dir DIR --prompt TEXT ...`.
 - `require("examples.llama.llama_model")` provides the Llama config/weight
   mapping with RoPE/rope-scaling, GQA, tied embeddings, optional biases, and
-  context-parallel document IDs.
+  context-parallel document IDs; Llama also supports `float32`, `float64`, and
+  `bfloat16` configs. The same adapter accepts HuggingFace `qwen2` configs
+  (Qwen2's q/k/v projection biases with no o_proj bias) and `mistral` configs
+  (no projection biases, `head_dim`, and full causal attention matching
+  Transformers eager/SDPA behavior; Qwen2 `use_sliding_window = true` is
+  rejected and Mistral flash-attention sliding-window behavior is not applied).
+  Both preserve `model_type` and their projection-bias layout through
+  `save_pretrained`/`from_pretrained`, support KV-cache prefill/decode parity,
+  and work with `examples/llama/train.lua` and `examples/llama/generate.lua`
+  (including cached greedy generation). Deterministic next-token training and fresh-process resume
+  are available via `luajit examples/llama/train.lua --model DIR --data FILE
+  --steps N [--checkpoint PATH] [--resume PATH] [--output DIR]
+  [--device cpu|cuda] [--precision float32|float64]`; checkpoints pin model
+  config, tokenizer state, corpus/token stream, sampler version, and precision,
+  and `save_pretrained` preserves the training context.
 - `require("examples.tinystories.gpt_neo")` provides GPT-Neo global/local
-  attention mapping, sliding-window masks, and sharded pretrained loading.
+  attention mapping, sliding-window masks, and sharded pretrained loading, with
+  `float32`/`float64`/`bfloat16` dtype support. HuggingFace configs with JSON
+  `null` `intermediate_size` default to `4 * hidden_size`. Deterministic
+  next-token training/resume is available via
+  `luajit examples/tinystories/train.lua --model DIR --data FILE --steps N
+  [--checkpoint PATH] [--resume PATH] [--output DIR] [--device cpu|cuda]
+  [--precision float32|float64]`; checkpoints pin model config, tokenizer
+  state, corpus/token stream, exact sampler version, and precision, and
+  `save_pretrained` preserves the training context.

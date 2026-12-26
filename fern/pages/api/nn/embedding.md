@@ -19,7 +19,7 @@ Looks up one learned row per index.
 supplied `{classes, width}` weight and optional `padding_index = 0`.
 It directly lowers to `embedding_lookup` (including BF16 weight promotion),
 so static-weight functional calls compose with `sm.jit`, `sm.vmap`, and ONNX
-export. The three-argument form accepts `seed`, `device`, `padding_index`, and `weight`. A supplied weight must be an FP32/BF16 leaf tensor of shape `{classes, width}`. The layer registers that exact tensor and preserves its gradient tracking. Device defaults to the supplied weight's device.
+export. The three-argument form accepts `seed`, `device`, `dtype`, `padding_index`, and `weight`. `dtype` may be `"float32"`, `"float64"`, or `"bfloat16"`; a supplied weight must be a leaf tensor of that dtype of shape `{classes, width}`. The layer registers that exact tensor and preserves its gradient tracking. Device defaults to the supplied weight's device. Float64 lookup forwards, gradients, JIT, vmap, and ONNX export preserve float64; BF16 keeps FP32 gradients.
 
 ## Returns
 

@@ -65,8 +65,9 @@ and version checks.
   computes a gain for `linear`, `sigmoid`, `tanh`, `relu`, `leaky_relu`, or
   `selu`. The slope applies only to `leaky_relu` and defaults to `0.01`.
 - When creating a tensor, `device` defaults to `"cpu"`, `dtype` defaults to
-  `"float32"`, and `requires_grad` defaults to `false`. BF16 storage is also
-  supported. Initializers are eager APIs.
+  `"float32"`, and `requires_grad` defaults to `false`. `"float64"` and
+  `"bfloat16"` storage are also supported. Initializers are eager APIs and
+  preserve the target dtype for in-place calls.
 
 ## Fans and orthogonal layout
 

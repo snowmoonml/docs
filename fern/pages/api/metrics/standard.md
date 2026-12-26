@@ -237,5 +237,7 @@ M2 metric scope is complete for this phase: curves, balanced accuracy, MCC,
 top-k precision/recall, calibration error/curve/classwise calibration,
 perplexity, BLEU, and ROUGE; perplexity/BLEU/ROUGE documentation lives on the
 [Text metrics](/api/metrics/text) page. Deliberate limits remain documented
-there (no ROUGE stemming/sentence splitting/bootstrap CIs, whitespace BLEU,
-weighted text metrics and other M1-scope limitations documented above).
+there (lightweight ROUGE sentence splitting rather than a full Punkt model
+loader, whitespace-only BLEU tokenization variants without SacreBLEU language
+tokenizers, weighted text metrics, and other M1-scope limitations documented
+above).

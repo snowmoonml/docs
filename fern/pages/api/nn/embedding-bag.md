@@ -19,20 +19,22 @@ different number of IDs.
 | `options.mode` | `"mean"` by default. Use `"sum"` for sum pooling. |
 | `options.padding_index` | Set to 0 to skip zero IDs in both the output and gradients. They are excluded from the mean denominator. |
 | `options.seed`, `options.device` | Initialize the embedding table reproducibly and choose its device. |
-| `options.weight` | Supply an existing FP32 leaf tensor of shape `{classes, width}` with its current gradient setting. |
+| `options.dtype` | `"float32"` (default), `"float64"`, or `"bfloat16"` for generated parameters. |
+| `options.weight` | Supply an existing leaf tensor of shape `{classes, width}` matching the table dtype with its current gradient setting. |
 | `ids` | Flat `int32` or `int64` tensor containing one-based embedding row IDs. |
 | `offsets` | Flat `int32` or `int64` tensor with one zero-based start per bag and a final boundary equal to the number of IDs. |
-| `per_sample_weights` | Optional flat FP32 tensor with one scalar per ID. Available in sum mode. |
+| `per_sample_weights` | Optional flat tensor with one scalar per ID; its dtype must match the table dtype. Available in sum mode. |
 
 Offsets must be nondecreasing, start at 0, and end at the number of IDs.
 For a batch with zero bags, pass empty IDs and offsets `{ 0 }`.
 
 ## Returns
 
-An FP32 tensor of shape `{number_of_bags, width}`. Empty bags and bags
-containing only padding return zero vectors. Repeated IDs contribute
-once per occurrence. Backward returns a dense table gradient and can also
-differentiate the per-sample weights.
+A tensor of shape `{number_of_bags, width}` in the table dtype (FP32 by
+default; float64 preserves output/gradient dtype, BF16 keeps FP32 gradients).
+Empty bags and bags containing only padding return zero vectors. Repeated IDs
+contribute once per occurrence. Backward returns a dense table gradient and can
+also differentiate the per-sample weights.
 
 ```lua
 local pool = sm.nn.EmbeddingBag(100, 8, { mode = "sum", seed = 17 })
@@ -43,6 +45,7 @@ pooled:sum():backward()
 ## Functional operator
 
 `sm.nn.embedding_bag(weight, ids, offsets, options)` accepts a caller-owned
-FP32 table. Use `options.mode`, `options.padding_index`, and
-`options.per_sample_weights` for the same pooling options. CPU, CUDA, and JIT
-are supported. Pass weights, IDs, and offsets as tensor arguments when tracing.
+FP32 or FP64 table. Use `options.mode`, `options.padding_index`, and
+`options.per_sample_weights` for the same pooling options. CPU, CUDA, JIT,
+JVP/higher-order, vmap, and ONNX export are supported. Pass weights, IDs, and
+offsets as tensor arguments when tracing.

@@ -121,9 +121,9 @@ scanning the file. Keep the underlying file immutable while it is open.
 Pass `skip_blank = true` to skip empty lines, `max_line_bytes` to reject
 overlong physical lines, and `strip_cr = true` to remove trailing `\r`
 characters (fingerprint settings). JSONL sources forward `skip_blank`,
-`max_line_bytes`, and `strip_cr`; CSV sources support `skip_blank` and
-`max_line_bytes`; multiline quoted CSV fields preserve their embedded blank
-lines.
+`max_line_bytes`, `strip_cr`, and `skip_rows`; CSV sources support `skip_blank`,
+`max_line_bytes`, and `skip_rows`; multiline quoted CSV fields preserve their
+embedded blank lines.
 
 ## `sm.data.jsonl(path, options)`
 
@@ -137,8 +137,20 @@ byte offset; a blank line is invalid.
 - `fingerprint` passes an externally verified immutable content identity
   through to the underlying line source.
 - `strip_cr = true` removes trailing carriage returns before decoding.
+- `fields` selects and reorders keys from JSON object records. Entries are
+  non-empty strings; dot-separated paths select nested object fields (for
+  example `"user.name"`), and projected records preserve nested objects.
+  The option must be a non-empty dense array of unique non-empty paths with no
+  prefix conflicts (for example `"a"` and `"a.b"`). Every selected path must
+  exist; null/array/non-object records and non-object intermediate values raise
+  explicit errors naming the byte offset and projected path. Null leaf values
+  are preserved.
+- `skip_rows` is a non-negative exact integer (default `0`) that skips complete
+  JSONL records before decoding begins. Cursors before the skipped boundary are
+  rejected, and requesting more skipped records than the source contains raises
+  `JSONL skip_rows exceeds available records`.
 - The derived fingerprint includes the JSONL decoder version, `max_depth`,
-  `strip_cr`, and the line-source fingerprint.
+  `skip_rows`, `strip_cr`, and the line-source fingerprint.
 
 JSON `null` records decode to the core JSON parser's `null` sentinel table;
 objects and arrays are plain Lua tables. Call `source:close()` when finished.
@@ -147,20 +159,28 @@ Closing is idempotent; later methods raise a closed-source error.
 ## `sm.data.csv(path, options)`
 
 Creates a checkpointable sequential source decoding CSV records. Each record
-is decoded to a dense array of strings using a strict single-line RFC 4180
-subset; quoted fields support doubled quotes and embedded delimiters. Multiline
-quoted fields and quotes inside unquoted fields raise errors naming the record's
-byte offset.
+is decoded to a dense array of strings using a strict RFC 4180 subset; quoted
+fields support doubled quotes, embedded delimiters, and embedded newlines.
+Quotes inside unquoted fields and unterminated quoted fields raise errors naming
+the record's byte offset.
 
 - `delimiter` defaults to `","` and must be a single non-newline character.
 - `quote` defaults to `"` and must differ from `delimiter`.
-- `header = true` parses the first line as column names, skips it for records,
+- `header = true` parses the first record as column names, skips it for records,
   exposes a copy through `source:header()`, and makes `initial_cursor()` point
   after it.
+- `skip_rows` is a non-negative exact integer (default `0`) that skips complete
+  decoded records before the header or first data record; skipping respects
+  quoted newlines and the blank/comment settings, and requesting more records
+  than the source contains raises an error.
+- `columns` requires `header = true` and selects/reorders records using a
+  non-empty dense array of unique non-empty column names. `header()` returns the
+  projected header, missing/ambiguous columns and short records raise explicit
+  errors, and the derived fingerprint includes the selected column list.
 - `fingerprint` passes an externally verified immutable content identity
   through to the underlying line source.
-- The derived fingerprint includes delimiter/quote byte codes, header mode, and
-  the line-source fingerprint.
+- The derived fingerprint includes `skip_rows`, delimiter/quote byte codes,
+  header mode, and the line-source fingerprint.
 - `max_columns` optionally caps the number of parsed fields per record;
   `skip_blank`, `max_line_bytes`, `comment`, and `trim_whitespace = true`
   (trims spaces/tabs around unquoted fields, preserving quoted fields) are also
@@ -375,6 +395,17 @@ document, new documents restart at `1`, and padding slots are `0`. Requested
 optional results are returned in the order output, lengths, mask, document IDs,
 position IDs. With all options enabled the return order is output, lengths,
 mask, document IDs, position IDs.
+
+For packed causal-LM training, build shifted inputs/targets from adjacent
+columns and use `document_mask` with per-document position IDs. Targets that
+cross a document boundary (`target_document ~= input_document`), padding
+targets, and separator predictions are not same-document next-token targets:
+mask them (for example with `cross_entropy(..., { ignore_index = ... })`) or
+supervise separator/EOS boundaries explicitly. `tests/nn/packed_documents_test.lua`
+verifies packed-vs-unpacked loss, gradient, and AdamW parity with intra-document
+attention, reset positions, and boundary masking, plus a negative control
+showing cross-document target supervision changes the objective;
+`benchmarks/stage4/packed_lm.lua` applies the same masking.
 
 ## `sm.data.document_mask(document_ids, options)`
 

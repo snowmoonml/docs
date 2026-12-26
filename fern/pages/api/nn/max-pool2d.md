@@ -15,4 +15,4 @@ Constructs a channels-last spatial maximum pooling layer.
 
 ## Returns
 
-A parameter-free Module mapping `{B, H, W, C}` to `{B, H_out, W_out, C}`. When values tie, backward routes the gradient to the first selected maximum in the window. Under `sm.autocast({ activations = ... })`, eligible CUDA FP32 outputs are cast to the selected activation storage dtype while backward gradients stay FP32.
+A parameter-free Module mapping `{B, H, W, C}` to `{B, H_out, W_out, C}`. It accepts float32, float64, and bfloat16 inputs (float64 preserves output/gradient dtype; BF16 keeps FP32 gradients). When values tie, backward routes the gradient to the first selected maximum in the window. Forward-mode JVP and higher-order reverse-mode derivatives are supported for max and average `pool2d`, including ceil-mode windows; max pooling JVP gathers input tangents at the saved winners. Under `sm.autocast({ activations = ... })`, eligible CUDA FP32 outputs are cast to the selected activation storage dtype while backward gradients stay FP32.

@@ -14,7 +14,7 @@ framework.
 ## Parameters
 
 - `path` specifies the output file. A `.safetensors.index.json` path writes
-  `stem-00001-of-NNNNN.safetensors` shards next to the index and a
+  shards next to the index and a
   `weight_map`/`metadata.total_size` index readable by
   `read_tensors`/`with_tensors`/`load_weights`.
 - `tensors` is a plain table mapping string names to tensors. Views are written
@@ -28,9 +28,12 @@ framework.
 - `options.max_shard_size` (sharded paths only) is a positive exact integer
   payload limit in bytes; default `10 GiB` (`10 * 1024^3`). A tensor larger than
   the limit occupies its own shard.
-- `options.overwrite` allows replacing existing files and defaults to `false`.
-  For sharded writes, all shard and index destinations are checked before any
-  file is written.
+- `options.overwrite` allows replacing an existing file or index and defaults
+  to `false`. Sharded writes without overwrite use
+  `stem-00001-of-NNNNN.safetensors` names. With overwrite, each publication
+  writes fresh shard names and atomically replaces the index after every shard
+  is ready. Readers with the previous index can still open its shards, which
+  remain on disk. Use `weight_map` to locate the current generation's shards.
 
 ## Returns
 

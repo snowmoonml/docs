@@ -3,14 +3,14 @@ title: "sm.memory.stats"
 ---
 
 ```lua
-sm.memory.stats()
+sm.memory.stats(device)
 ```
 
-Reads the CUDA allocator's counters.
+Reads allocator counters. With no argument or `device = "cuda"`, reads the CUDA allocator counters. With `device = "cpu"`, returns CPU tensor storage accounting with `backend = "cpu"`, `allocated_bytes`, `peak_allocated_bytes`, `allocations`, `live_allocations`, and `frees` (the same counters reported by `sm.diagnostics.memory("cpu")`).
 
 ## Returns
 
-A table with the following fields. This call initializes the backend if needed.
+For CUDA, a table with the following fields (this call initializes the backend if needed). CPU returns the counters described above.
 
 | Field | Meaning |
 | --- | --- |

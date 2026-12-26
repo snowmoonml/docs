@@ -10,7 +10,7 @@ Greedily decodes the winning class at each frame and collapses consecutive repea
 
 ## Parameters
 
-Logit shape, frame counts and blank follow [ctc_loss](/api/nn/ctc-loss). Set `count_blanks` to request blank-frame counts.
+Logit shape, frame counts, dtype (FP32/FP64), and blank follow [ctc_loss](/api/nn/ctc-loss). Set `count_blanks` to request blank-frame counts.
 
 ## Returns
 

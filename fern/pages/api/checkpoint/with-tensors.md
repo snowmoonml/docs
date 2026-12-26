@@ -6,29 +6,33 @@ title: "sm.checkpoint.with_tensors"
 sm.checkpoint.with_tensors(path, fn, options)
 ```
 
-Opens a single Safetensors file, validates its header, and calls
-`fn(read, names, metadata)`. The file closes when the callback returns or
-raises. The function returns the callback's first result.
+Validates a single Safetensors file or the shard headers in a Safetensors
+index, then calls `fn(read, names, metadata)`. The reader closes when the
+callback returns or raises. The function returns the callback's first result.
 
 `names` contains the tensor names in sorted order. `metadata` contains the
-file's string metadata. The callback can read tensors in any order with
-`read(name, tensor_options)`. Each call materializes the requested tensor,
-which remains usable after the file closes. Use the same tensor object
-wherever the model ties a weight.
+file's string metadata, or the index metadata for a sharded checkpoint. Use
+`read(name, tensor_options)` inside the callback in any order. Returned tensors
+remain usable afterward. Use the same tensor object wherever the model ties a
+weight.
 
 | Tensor option | Behavior |
 | --- | --- |
 | `shape` | Validates the named tensor's exact shape before reading its payload. |
 | `source_dtype` | Validates the decoded dtype (`"bfloat16"`, `"float16"`, `"int32"`, `"float32"`, ...) or the raw Safetensors encoding tag (such as `"U8"` or `"F8_E4M3"`). |
-| `dtype` | Selects the returned dtype. Defaults to the decoded file dtype. Conversions are available between FP32 and BF16. |
+| `dtype` | Selects the returned dtype. Defaults to the decoded file dtype. A floating tensor can be converted to another floating dtype. |
 | `device` | Selects `"cpu"` or `"cuda"`. Defaults to `"cpu"`. |
 
-Pass `{ float16 = "float32" }` as the outer `options` to enable F16 decoding.
+Set the outer `options.mmap = true` to map the file or its shards before
+calling `fn`. An aligned native CPU tensor can be a read-only zero-copy view.
+Its storage stays mapped while the tensor or any of its aliases is live.
+Clone the view to get writable storage. Set the outer
+`options.float16 = "float32"` to enable F16 decoding.
 U8/I8/I16/U16 decode to `int32`, U32 decodes to `int64`, and F8_E4M3/F8_E5M2
 decode to `float32`; widened integer tensors keep their canonical integer dtype
 unless a floating conversion is requested.
-The reader returns tensors that start with gradient tracking disabled. Mark
-trainable parameters with `requires_grad_()` before constructing the optimizer.
+Tensors start with gradient tracking disabled. Use writable storage for
+parameters, then call `requires_grad_()` before constructing the optimizer.
 
 ```lua
 local sm = require("snowmoon")

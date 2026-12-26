@@ -10,7 +10,7 @@ description: Look up Snowmoon launcher commands and common diagnostics.
 | `snowmoon --version` | Check the installed version. |
 | `snowmoon run [launcher flags] SCRIPT [script flags]` | Run a Lua script with Snowmoon's LuaJIT environment. Arguments after the script go to that script. |
 | `snowmoon doctor` | Check the runtime and available CUDA libraries. |
-| `snowmoon doctor --require-cuda --json` | Require CUDA and emit machine-readable diagnostics. |
+| `snowmoon doctor --require-cuda --json` | Require CUDA and emit machine-readable diagnostics, including installed `build` ID/source checksum/platform metadata. |
 | `snowmoon notebook --workspace .` | Open the current directory with the separately installed Notebook. |
 
 Extensions resolve to executables named `snowmoon-<command>` on `PATH`. For Notebook options, run `snowmoon notebook --help`.

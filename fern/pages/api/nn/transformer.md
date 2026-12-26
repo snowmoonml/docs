@@ -11,8 +11,8 @@ sm.nn.TransformerDecoder(layer, num_layers, options)
 
 These modules use Snowmoon's batch-first convention: sequence tensors have shape
 `{batch, time, d_model}`. Masks follow the engine convention of `0` allowing a
-position and any nonzero value blocking it. Masks may be `float32` or `bool`
-tensors on the input device.
+position and any nonzero value blocking it. Masks may be `float32`, `float64`,
+or `bool` tensors on the input device; bool masks cast to the layer dtype.
 
 ## Constructor options
 
@@ -27,6 +27,7 @@ tensors on the input device.
 | `bias` | `true` | Enables Linear biases in projections and feed-forward layers. |
 | `seed` | Random | Seed for deterministic weight and dropout-generator initialization. |
 | `device` | `"cpu"` | Parameter device (`"cpu"`, `"cuda"`, `"metal"`, or `"rocm"`). |
+| `dtype` | `"float32"` | Parameter/activation dtype: `"float32"`, `"float64"`, or `"bfloat16"`. Float64 preserves output and gradient dtype; BF16 keeps FP32 parameter gradients. |
 
 `d_model` must be divisible by `nhead`. Each layer exposes `self_attn`, `linear1`,
 `dropout`, `activation`, `linear2`, `norm1`, `norm2`, and `dropout1`/`dropout2`

@@ -15,4 +15,4 @@ Uses the kernel, stride, padding, and `ceil_mode` rules of [MaxPool2d](/api/nn/m
 
 ## Returns
 
-A parameter-free Module mapping `{B, H, W, C}` to `{B, H_out, W_out, C}`.
+A parameter-free Module mapping `{B, H, W, C}` to `{B, H_out, W_out, C}` with float32, float64, and bfloat16 inputs; float64 preserves output/gradient dtype and BF16 keeps FP32 gradients.

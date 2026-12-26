@@ -504,10 +504,16 @@ test suite.
 Sampling options include `temperature`, `top_k`, `top_p`, `typical_p` (in
 `(0, 1]`, default `1`), `min_p` (in `[0, 1)`, default `0`), and `source`.
 Typical and min-p filtering are supported by greedy/beam sampling warpers and
-the Llama/TinyStories CLIs expose `--typical-p`.
+the Llama/TinyStories/GPT-2 CLIs expose `--typical-p`. The CLIs accept
+`--precision float32`, `--precision float64` (CPU or CUDA model parameters/KV
+cache), and CUDA `bfloat16`/`bfloat16_activations`. GPT-2 also supports
+deterministic AdamW training/resume via `examples/gpt2/train.lua`.
 
 
 The Llama and TinyStories generation CLIs accept repeatable `--stop-string TEXT`
 options: generation stops when the decoded generated text (after the prompt)
 contains a stop string, and output is truncated immediately before its first
-occurrence.
+occurrence. They also accept `--context N` to override the loaded model's
+context length; the override must be a positive exact integer within the
+model's `max_position_embeddings` / `max_positions` limit and bounds the KV
+cache and generation horizon.

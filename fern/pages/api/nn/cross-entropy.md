@@ -10,19 +10,19 @@ Computes classification cross-entropy over a nonempty batch. The default is the 
 
 ## Parameters
 
-`logits` holds raw FP32 scores with shape `{batch, classes}`. Pass the model scores directly. This function computes the log normalization internally. `targets` is a same-device `int32` or `int64` vector of length `batch` with IDs from `1` to `classes`. Use [sm.indices](/api/tensor/indices) to construct it.
+`logits` holds raw FP32, FP64, or BF16 scores with shape `{batch, classes}` (BF16 computes in FP32; FP64 preserves FP64 outputs/gradients). Pass the model scores directly. This function computes the log normalization internally. `targets` is a same-device `int32` or `int64` vector of length `batch` with IDs from `1` to `classes`. Use [sm.indices](/api/tensor/indices) to construct it.
 
 | Option | Behavior |
 | --- | --- |
 | `ignore_index` | An exact signed integer label to exclude, such as `0` for padding. It may lie outside the class range. |
-| `mask` | A same-device FP32 tensor of shape `{batch}`. Nonzero entries include the corresponding target. The mask receives no gradient. |
+| `mask` | A same-device FP32, FP64, or bool tensor of shape `{batch}`. Nonzero entries include the corresponding target. The mask receives no gradient. |
 | `reduction` | `"mean"` divides the total by the number of included targets. `"sum"` returns their total. `"none"` returns one loss per target. The default is `"mean"`. |
 
-If both filters are supplied, a target contributes only when its mask entry is nonzero and its ID differs from `ignore_index`. Included rows still normalize across every class.
+Probability targets with matching shape and the logits dtype are also supported (validated to sum to one; `validate_targets = true` is eager-only). If both filters are supplied, a target contributes only when its mask entry is nonzero and its ID differs from `ignore_index`. Included rows still normalize across every class.
 
 ## Returns
 
-A scalar FP32 tensor, or an FP32 vector of shape `{batch}` for `"none"`. Excluded rows have zero loss and zero logits gradient. If all rows are excluded, both `"mean"` and `"sum"` return a differentiable zero. Skip the optimizer step when the entire update has no contributing targets if you want parameters and optimizer state to stay unchanged.
+A scalar tensor in the logits dtype (FP32 for BF16), or a vector of shape `{batch}` for `"none"`. Excluded rows have zero loss and zero logits gradient. If all rows are excluded, both `"mean"` and `"sum"` return a differentiable zero. Skip the optimizer step when the entire update has no contributing targets if you want parameters and optimizer state to stay unchanged.
 
 ## Errors
 

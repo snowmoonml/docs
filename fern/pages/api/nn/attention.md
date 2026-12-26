@@ -14,14 +14,14 @@ For already projected Q, K, and V, use [`sm.nn.scaled_dot_product_attention`](/a
 
 ## Parameters
 
-`options.heads` and `options.context` are required. Head count must divide `width`. The other accepted options are `seed`, `device` (default CPU), boolean `bias` (default enabled), boolean `causal` (default enabled), boolean `tiled_attention` (default off), positive exact integer `window_size` (causal sliding window width including self), and non-negative exact integer `sink_tokens` (requires `window_size`; retains the first sink positions in addition to the window). Unknown options raise an error. Tiled attention and KV-cache decoding require causal attention; a non-causal layer rejects them. Sliding-window/sink layers require causal attention and cannot enable `tiled_attention`. The layer exposes `layer.causal`, `layer.window_size`, and `layer.sink_tokens`.
+`options.heads` and `options.context` are required. Head count must divide `width`. The other accepted options are `seed`, `device` (default CPU), `dtype` (`"float32"`, `"float64"`, or `"bfloat16"`; default `"float32"`), boolean `bias` (default enabled), boolean `causal` (default enabled), boolean `tiled_attention` (default off), positive exact integer `window_size` (causal sliding window width including self), and non-negative exact integer `sink_tokens` (requires `window_size`; retains the first sink positions in addition to the window). Unknown options raise an error. Tiled attention and KV-cache decoding require causal attention; a non-causal layer rejects them. Sliding-window/sink layers require causal attention and cannot enable `tiled_attention`. The layer exposes `layer.causal`, `layer.window_size`, and `layer.sink_tokens`.
 
 ### Forward options
 
 | Field | Behavior |
 | --- | --- |
-| `padding_mask` | FP32 tensor of shape `{batch, time}`. A nonzero entry blocks the token as both a query and a key. A zero allows it. With a KV cache, pass the prefix mask shaped `{batch, offset + time}`, where `offset = cache:length()`. |
-| `attention_mask` | FP32 tensor of shape `{time, time}` or `{batch, time, time}`, with the query axis before the key axis. A nonzero entry blocks that pair across all heads. A two-dimensional mask applies to every batch item. With a KV cache, shape it as `{time, offset + time}` or `{batch, time, offset + time}` for the current query rows against all cached keys. |
+| `padding_mask` | FP32 or FP64 tensor of shape `{batch, time}` (matching the layer dtype). A nonzero entry blocks the token as both a query and a key. A zero allows it. With a KV cache, pass the prefix mask shaped `{batch, offset + time}`, where `offset = cache:length()`. |
+| `attention_mask` | FP32 or FP64 tensor of shape `{time, time}` or `{batch, time, time}` (matching the layer dtype), with the query axis before the key axis. A nonzero entry blocks that pair across all heads. A two-dimensional mask applies to every batch item. With a KV cache, shape it as `{time, offset + time}` or `{batch, time, offset + time}` for the current query rows against all cached keys. |
 | `dropout` | Dropout probability or a callback applied to the attention weights. Omit it for a forward without dropout. |
 | `seed` | Required with a numeric dropout probability. |
 | `cache` | A `sm.nn.KVCache` for causal cached chunks. Requires zero dropout and no seed; call inside `sm.no_grad`. |
@@ -30,7 +30,7 @@ The masks must share the input device. A pair stays blocked if either mask block
 
 ## Returns
 
-A callable [Module](/api/nn/module). The input and FP32 output have shape `{batch, time, width}` with positive batch and time and `time <= context`. With causal attention, each position sees itself and earlier positions. With `causal = false`, each position sees the full masked context. Each head uses `width / options.heads` channels.
+A callable [Module](/api/nn/module). The input and output have shape `{batch, time, width}` with positive batch and time and `time <= context`, preserving FP32/FP64/BF16 dtype (BF16 keeps FP32 gradients). With causal attention, each position sees itself and earlier positions. With `causal = false`, each position sees the full masked context. Each head uses `width / options.heads` channels.
 
 Padded queries and queries with no visible keys produce zero output, including when the output projection has a bias. They contribute zero gradient. Mask values receive no gradients.
 
@@ -38,7 +38,7 @@ Padded queries and queries with no visible keys produce zero output, including w
 
 | Path | Conditions |
 | --- | --- |
-| Tiled training | Set `tiled_attention = true` on an Ampere-or-newer CUDA device with head width 64. This path applies outside JIT capture while recording gradients, with numeric dropout or no dropout and no user mask. It uses BF16 internally and returns FP32. |
+| Tiled training | Set `tiled_attention = true` (FP32 only) on an Ampere-or-newer CUDA device with head width 64. This path applies outside JIT capture while recording gradients, with numeric dropout or no dropout and no user mask. It uses BF16 internally and returns FP32. |
 | Long-context inference | Selected on CUDA outside capture with `sm.no_grad`, no dropout or user mask, and a sequence length from 513 through 1,024. It uses FP32 query, key, and value storage and normalizes the score buffer in place. |
 | Standard attention | Used for other causal calls, including tiled-enabled calls with a dropout callback. Eligible CUDA scores use the fused causal softmax when there is no user mask. |
 | Non-causal attention | Used when `causal = false`. The visibility mask is all ones (or combines user masks), and scores use masked softmax without the causal-only fast paths. |

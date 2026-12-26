@@ -20,4 +20,4 @@ No values. Existing destinations are updated after validation.
 
 ## Errors
 
-Reports missing and unexpected components and incompatible tensor or custom states before applying prepared updates.
+Reports missing and unexpected components and incompatible tensor or custom states before applying prepared updates. All components are prepared/validated before any commit callback runs. A custom component's prepare callback must return a commit that applies its staged state without failure; if a custom commit still raises during application, any earlier commits may already have run, so treat the process as requiring a fresh restore from the last verified checkpoint rather than assuming rollback.

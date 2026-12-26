@@ -23,9 +23,9 @@ channels}` for 1D, `{batch, height, width, channels}` for 2D, and
 `norm_type` must be a non-zero finite number or `+/-inf`. `kernel` accepts a
 positive integer or spatial pair/triple, and `options.stride` defaults to the
 kernel. `options.ceil_mode` (default `false`) is supported across 1D/2D/3D and
-passed to the underlying pooling primitives. Inputs are FP32 or BF16 (BF16
-computes in FP32 and casts back); autograd flows through the differentiable
-pooling composition. Under `sm.autocast({ activations = ... })`, eligible CUDA
-FP32 outputs are cast to the selected activation storage dtype while backward
-gradients stay FP32. Constructors are parameter-free modules, and the
+passed to the underlying pooling primitives. Inputs may be FP32, FP64, or
+BF16 (BF16 computes in FP32 and casts back; FP64 preserves output and gradient
+dtype); autograd flows through the differentiable pooling composition. Under
+`sm.autocast({ activations = ... })`, eligible CUDA FP32 outputs are cast to the
+selected activation storage dtype while backward gradients stay FP32. Constructors are parameter-free modules, and the
 functional forms share the same validation.

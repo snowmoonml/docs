@@ -17,7 +17,9 @@ KVCache:reset()
 
 Allocate one inference cache per attention layer and decoding batch. Set
 `batch`, KV `heads`, `key_depth`, and `capacity`. `value_depth`
-defaults to `key_depth`. The storage dtype defaults to FP32.
+defaults to `key_depth`. The storage dtype defaults to FP32 and accepts
+`"float32"`, `"float64"`, or `"bfloat16"`; float64 caches preserve FP64
+attention and gradients, while BF16 caches keep FP32 attention math.
 
 Call [scaled dot-product attention](/api/nn/scaled-dot-product-attention)
 with `{ cache = cache }` inside `sm.no_grad`. New key and value chunks

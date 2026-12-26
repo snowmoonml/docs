@@ -31,6 +31,7 @@ unbatched 2D input).
 | `custom_decoder` | Unset | Snowmoon module used instead of the default decoder stack and final norm. |
 | `seed` | Random | Deterministic integer seed for layer construction and Xavier initialization. |
 | `device` | `"cpu"` | Parameter device (`"cpu"`, `"cuda"`, `"metal"`, or `"rocm"`). |
+| `dtype` | `"float32"` | Parameter/activation dtype: `"float32"`, `"float64"`, or `"bfloat16"`. |
 
 `d_model` and `nhead` must be positive integers and `d_model` must be divisible
 by `nhead`. Unknown options are rejected.
@@ -61,8 +62,9 @@ model(src, tgt, src_mask, tgt_mask, memory_mask,
 
 `src` and `tgt` must be `{batch, time, d_model}` tensors with equal batch
 sizes. The decoded output has shape `{batch, target_time, d_model}`. Masks use
-Snowmoon's `0` allow / nonzero block convention and may be `float32` or `bool`
-tensors on the input device; `bool` entries equal to `true` block a position.
+Snowmoon's `0` allow / nonzero block convention and may be `float32`, `float64`,
+or `bool` tensors on the input device; `bool` entries equal to `true` block a
+position and cast to the wrapper dtype.
 Unlike PyTorch's additive float masks, finite float masks are not added to
 attention scores: any nonzero value blocks the position. Supported mask forms
 match the Transformer layers: source and target self-attention masks accept

@@ -13,14 +13,14 @@ Computes attention over supplied query, key, and value tensors. The caller provi
 - `query` has shape `{batch, query_heads, query_time, depth}`.
 - `key` has shape `{batch, kv_heads, key_time, depth}`.
 - `value` has shape `{batch, kv_heads, key_time, value_depth}`.
-- The inputs share a device and use a matching dtype of FP32 or BF16. The query head count must be divisible by the key/value head count. Each consecutive group of queries shares one key/value head.
+- The inputs share a device and use a matching dtype of FP32, FP64, or BF16. The query head count must be divisible by the key/value head count. Each consecutive group of queries shares one key/value head.
 
 | Option | Default | Behavior |
 | --- | --- | --- |
 | `causal` | `false` | Each query can see keys up to and including its position. |
 | `query_offset` | `0` for equal causal lengths | Signed offset of the first query relative to the first key. Supply it explicitly when causal query and key lengths differ. |
-| `attention_mask` | omitted | An FP32 tensor on the input device. Nonzero entries block a pair. |
-| `bias` | omitted | An FP32 tensor on the input device. Values are added to the scaled scores. Negative infinity blocks a pair. |
+| `attention_mask` | omitted | A tensor on the input device matching the input dtype (FP32 for BF16 inputs). Nonzero entries block a pair. |
+| `bias` | omitted | A tensor on the input device matching the input dtype (FP32 for BF16 inputs). Values are added to the scaled scores. Negative infinity blocks a pair. |
 | `scale` | `1 / sqrt(depth)` | Finite multiplier applied to the scores before the bias. |
 | `dropout` | `0` | Dropout probability on the attention weights. |
 | `seed` | omitted | Unsigned 32-bit integer. Required when dropout is positive. |
@@ -35,7 +35,7 @@ For the causal rule, key index `k` is visible to query index `q` if `k <= q + qu
 
 ## Returns
 
-An FP32 tensor with shape `{batch, query_heads, query_time, value_depth}`. For finite Q, K, and V, fully blocked rows return zeros and contribute zero to the gradients. The blocking mask receives no gradient. Additive bias can receive gradients at visible positions.
+A tensor with shape `{batch, query_heads, query_time, value_depth}` and dtype FP32 for FP32/BF16 inputs or FP64 for FP64 inputs. For finite Q, K, and V, fully blocked rows return zeros and contribute zero to the gradients. The blocking mask receives no gradient. Additive bias can receive gradients at visible positions.
 
 ## Example
 

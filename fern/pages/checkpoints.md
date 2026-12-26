@@ -102,7 +102,7 @@ Here the update count follows from the loader position because each batch gets o
 
 To restore the shuffle, learning rate, and validation position across epoch boundaries, follow [Train and resume across epochs](/training-epochs).
 
-A custom component uses `state_dict()` to save its state and `prepare_load_state_dict(saved)` to validate it and return a function that applies it. Loading validates all components before applying the prepared state. An existing output requires `{ overwrite = true }` as the third argument to `save`.
+A custom component uses `state_dict()` to save its state and `prepare_load_state_dict(saved)` to validate it and return a function that applies it. Loading validates all components before applying the prepared state. The returned commit must apply staged state without failure; a failed custom commit is not rolled back automatically and requires a fresh process/restore. An existing output requires `{ overwrite = true }` as the third argument to `save`.
 
 ## Resume the Shakespeare example
 

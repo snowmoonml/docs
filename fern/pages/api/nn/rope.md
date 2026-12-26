@@ -15,7 +15,7 @@ Applies one-dimensional rotary position embeddings to a tensor with shape `{batc
 | `base` | `10000` | Finite FP32 frequency base of at least 1. |
 | `position_offset` | `0` | Signed integer position of the first token. Each subsequent token advances by one. |
 | `positions` | Omitted | Int32 or int64 token positions on the input device. Shape `{time}` shares positions across the batch. Shape `{batch, time}` supplies positions per example. |
-| `tables` | Omitted | Token-aligned FP32 coefficients on the input device, typically prepared by [`sm.nn.rope_tables`](/api/nn/rope-tables). |
+| `tables` | Omitted | Token-aligned coefficients on the input device, typically prepared by [`sm.nn.rope_tables`](/api/nn/rope-tables). FP32 for FP32/BF16 inputs, FP64 for FP64 inputs. |
 | `scaling_factor` | `1` | Legacy shorthand for linear position scaling: positions are divided by this positive finite FP32 value. Mutually exclusive with `scaling`. |
 | `scaling` | Omitted | RoPE scaling configuration table with canonical `type` (or `rope_type` alias). See below. Mutually exclusive with `scaling_factor`. |
 
@@ -29,7 +29,7 @@ Pass either `positions` or `position_offset`. With `tables`, omit both position 
 
 YaRN coefficients use the piecewise frequency interpolation between extrapolated and `1/factor` interpolated inverse frequencies and multiply cosines/sines by the resolved attention factor. Computations use FP64 phase/coefficients cast to FP32. Partial rotary dimensions remain controlled by `dims`; layers that should use NoPE simply omit the rotation call (for example `no_rope_layers` in the Llama example config).
 
-Returns a tensor with the input shape, device, and dtype. Inputs may be FP32 or BF16. Snowmoon computes table angles in FP64 and stores coefficients in FP32. It applies the rotation in FP32 before converting back to the input dtype. Channels beyond the rotated prefix pass through unchanged. The operation supports autograd with respect to the input.
+Returns a tensor with the input shape, device, and dtype. Inputs may be FP32, FP64, or BF16. Snowmoon computes table angles in FP64 and stores coefficients in FP32 by default or FP64 when `rope_tables` requests `dtype = "float64"`; FP64 inputs require FP64 tables. It applies the rotation in the working dtype before converting back to the input dtype (BF16 promotes to FP32). Channels beyond the rotated prefix pass through unchanged. The operation supports autograd, JVP, and higher-order derivatives with respect to the input.
 
 ```lua
 local sm = require("snowmoon")

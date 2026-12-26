@@ -21,7 +21,7 @@ snowmoon doctor
 snowmoon doctor --require-cuda --json
 ```
 
-The CUDA check initializes the runtime, compiles a probe with NVRTC, and asks the driver to load it. If the driver cannot load the generated code, use a driver compatible with the installed toolkit. To select a toolkit directory, pass `--cuda-lib-dir DIR` to `doctor` or before the script on `snowmoon run`. [Installation](/engine) · [CUDA setup](/cuda) · [Notebook setup](/notebook#use-the-engine-in-a-cell) · [NVIDIA driver compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/latest/minor-version-compatibility.html#application-considerations-for-minor-version-compatibility)
+`doctor --json` also reports the installed build identity (`id`, source revision/checksum, LuaJIT revision, package version, platform, and optional docs revision) so package artifacts with the same API version remain distinguishable. The CUDA check initializes the runtime, compiles a probe with NVRTC, and asks the driver to load it. If the driver cannot load the generated code, use a driver compatible with the installed toolkit. To select a toolkit directory, pass `--cuda-lib-dir DIR` to `doctor` or before the script on `snowmoon run`. [Installation](/engine) · [CUDA setup](/cuda) · [Notebook setup](/notebook#use-the-engine-in-a-cell) · [NVIDIA driver compatibility](https://docs.nvidia.com/deploy/cuda-compatibility/latest/minor-version-compatibility.html#application-considerations-for-minor-version-compatibility)
 
 ## Hardware evidence
 

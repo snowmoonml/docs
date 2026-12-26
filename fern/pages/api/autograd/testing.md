@@ -73,7 +73,14 @@ sums every recorded operation call. `total_allocations` and
 `total_allocated_bytes` count tensor storage allocations performed through the
 engine allocator during the call; each operation reports its direct
 `allocations`/`allocated_bytes` (nested operation allocations accrue to the
-nested operation). Parallel asynchronous GPU work is not included in CPU-clock
+nested operation). `lua_heap_kb_before`, `lua_heap_kb_after`, and
+`lua_heap_kb_delta` report Lua heap samples around the profiled call (sampling
+does not force collection and excludes allocator/cache reservations).
+`tensor_allocated_bytes_before`/`tensor_allocated_bytes_after`/
+`tensor_allocated_bytes_delta`, `tensor_peak_allocated_bytes_before`/
+`tensor_peak_allocated_bytes_after`, and `tensor_allocations_before`/
+`tensor_allocations_after` report process-wide CPU tensor storage counters
+around the call. Parallel asynchronous GPU work is not included in CPU-clock
 timings; synchronize explicitly before timing GPU segments.
 
 ## CUDA event profiling
@@ -83,7 +90,10 @@ report followed by the function's results. It records timing CUDA events around
 each registered operation and the whole call, synchronizes the stream once, and
 reports per-operation call counts and inclusive/exclusive GPU milliseconds in
 `operations` plus `total_gpu_ms`, CPU launch wall time `total_cpu_ms`, and tensor-allocation
-totals/direct per-op `allocations`/`allocated_bytes`. Metadata/view operations
+totals/direct per-op `allocations`/`allocated_bytes`, plus
+`lua_heap_kb_before`/`lua_heap_kb_after`/`lua_heap_kb_delta` and CUDA allocator
+snapshot tables `memory_before`/`memory_after` (allocated/reserved/peak
+counters reported by the CUDA allocator) captured around the call. Metadata/view operations
 report zero GPU time without recording events, avoiding view-event overhead in
 the timeline. Event-recording overhead makes very small
 kernels appear larger; use it to compare relative GPU costs and nested op

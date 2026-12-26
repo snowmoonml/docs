@@ -21,6 +21,6 @@ Pass trainable tensors and changing inputs explicitly. Supply a seed for dropout
 
 ## Built-in choices
 
-`sm.nn.gelu_linear(x, weight, bias)` combines exact GELU with the following projection and can replay GELU without adding another matmul. `sm.remat_scope("auto", fn, ...)` selects eligible GELU projections and CUDA LayerNorm using a size threshold. Set `min_bytes` in the options table to change the default of 1 MiB. Automatic selection is opt-in and covers those built-in regions.
+`sm.nn.gelu_linear(x, weight, bias)` combines exact GELU with the following projection and can replay GELU without adding another matmul. `sm.remat_scope("auto", fn, ...)` selects eligible GELU projections and CUDA LayerNorm using a size threshold. Set `min_bytes` in the options table to change the default of 1 MiB. Explicit modes are `off`, `gelu`, `relu`, `silu`, `batch_norm`, and `layer_norm`; automatic selection is opt-in and covers those built-in regions. The optional `report` table counts each selected region by mode name.
 
 The Shakespeare example exposes `--remat off|gelu|auto`. Compare the peak **allocated** and **reserved** values separately. At 1,024 tokens on the A10G, GELU and auto each saved 192 MiB of reservation with the same peak allocated memory. [Benchmark and reproduction commands](https://github.com/snowmoonml/snowmoonml/blob/main/benchmarks/shakespeare_char/README.md#activation-recomputation-at-1024-tokens)

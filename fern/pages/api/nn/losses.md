@@ -34,8 +34,8 @@ against a leading-shape target of `1` or `-1` using cosine similarity, optional
 `margin` (default `0`), and `epsilon` (default `1e-8`). Soft margin computes
 `softplus(-prediction * target)`. Hinge embedding computes `prediction` for
 target `1` and `max(0, margin - prediction)` for target `-1`; `margin` defaults
-to `1`. All support matching-shape FP32/BF16 inputs and the standard reduction
-options. Negative log-likelihood accepts integer targets matching leading
+to `1`. All support matching-shape FP32, FP64, and BF16 inputs (FP64 tensors
+must share dtype) and the standard reduction options. Negative log-likelihood accepts integer targets matching leading
 dimensions with configurable class `axis` (default final), `ignore_index`, and
 reduction; inputs are assumed to already be log probabilities. Poisson NLL
 supports `log_input` (default `true`), `full` (default `false`), and positive
@@ -53,8 +53,9 @@ a custom `distance_function(anchor, other)` returning a tensor, positive
 `min(d(anchor,negative), d(positive,negative))`), and standard reductions; its
 default distance is `sm.nn.pairwise_distance`. Multi-margin loss operates on trailing
 classes with integer targets, summing `max(0, margin - x[y] + x[j])^p` over
-non-target classes and dividing by the class count; `p` is `1` or `2`. Regression inputs must have matching shapes and
-use FP32 or BF16. Computation returns FP32.
+non-target classes and dividing by the class count; `p` is `1` or `2`. Regression and margin inputs must have matching shapes and use matching
+FP32, FP64, or BF16 dtype. Computation preserves FP64, returns FP32 for BF16
+inputs, and BF16 keeps FP32 gradients.
 
 KL divergence measures the target distribution relative to the prediction.
 Pass log probabilities for the prediction and probabilities for the target.

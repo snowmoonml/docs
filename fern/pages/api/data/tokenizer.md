@@ -51,7 +51,7 @@ SentencePiece model/normalizer metadata.
 | `lowercase` | `false` | Lowercase input text before pre-tokenization (ASCII, Latin, Greek, and Cyrillic ranges). |
 | `add_prefix_space` | `false` | Prefix the first text segment with a space when it does not begin with whitespace. |
 | `add_bos_token` / `add_eos_token` | `false` | Wrap `encode` output with `bos_token` / `eos_token` when special tokens are enabled. |
-| `unk_token` / `bos_token` / `eos_token` | `"<|endoftext|>"` | Named tokens resolved against the vocabulary. Missing tokens are only allowed when not required by the options. `false` disables a named token. |
+| `unk_token` / `bos_token` / `eos_token` | `"<\|endoftext\|>"` | Named tokens resolved against the vocabulary. Missing tokens are only allowed when not required by the options. `false` disables a named token. |
 | `special_tokens` | `{}` | Token strings appended to the vocabulary if missing and treated as atomic raw special tokens during encode/decode. |
 | `added_tokens` | `{}` | Added-token strings or `{ content = ..., special = ..., normalized = ..., lstrip = ..., rstrip = ..., single_word = ... }` tables appended if missing and matched atomically. See **Added tokens** below. |
 
@@ -254,7 +254,8 @@ the legacy behavior or structured batch output:
 - When any batch option is supplied (`padding`, `padding_side`,
   `truncation_side`, `pad_token_id`, `pad_to_multiple_of`,
   `return_attention_mask`, `return_token_type_ids`, `return_tensors`,
-  `device`, `dtype`, `return_lengths`, or `return_special_tokens_mask`), it
+  `device`, `dtype`, `return_lengths`, `return_special_tokens_mask`,
+  `return_overflowing_tokens`, or `stride`), it
   returns a table `{ input_ids = ..., attention_mask = ..., token_type_ids = ... }`. Fields disabled by options are omitted. Pass
   `{ padding = false }` or `{ return_tensors = "lua" }` to request structured
   output without padding.
@@ -276,6 +277,8 @@ the legacy behavior or structured batch output:
 | `dtype` | `"int64"` | `"int64"` or `"int32"`; only valid with `return_tensors = "tensor"` and applies to every returned ID/mask/type tensor. |
 | `return_lengths` | `false` | Adds `lengths` (one unpadded truncated length per row; dense table in Lua mode, 1D tensor of `dtype` in tensor mode). |
 | `return_special_tokens_mask` | `false` | Adds `special_tokens_mask` marking configured wrapper prefix/suffix special tokens as `1` and content/padding as `0`. |
+| `return_overflowing_tokens` | `false` | Requires `truncation` and `max_length`. Splits each sample's content into overlapping windows of `max_length` (including wrapper specials), appends one row per window, and adds `overflow_to_sample_mapping` (one-based source row per window; dense Lua table or 1D tensor of `dtype` in tensor mode). |
+| `stride` | `0` | Non-negative exact integer smaller than the available content length; requires `return_overflowing_tokens`. Successive windows advance by `content_limit - stride` content tokens. |
 
 Only a dense non-empty array of text strings is accepted in structured mode.
 Batch encoding follows HuggingFace `tokenizers`' padding/truncation pipeline and
@@ -309,9 +312,12 @@ padding/truncation/mask/tensor contract. Deliberate contract details and differe
   not used here: it truncates from the front and right-pads with a fixed pad value
   without separate attention/token-type outputs, whereas Snowmoon separates
   padding/truncation options and returns masks and types.
-- Sentence-pair encoding, overflowing windows, stride, offsets/special-token
-  masks, `return_length`, and tokenizer-level dynamic padding state are not
-  bundled.
+- Overflowing windows follow Snowmoon's deterministic left-to-right chunking
+  (`content_limit = max_length - prefix - suffix`, advance by
+  `content_limit - stride`) with one-based `overflow_to_sample_mapping` values;
+  `truncation_side` is not applied to overflowing chunks. Sentence-pair
+  encoding, offsets, `return_length` (singular), and tokenizer-level dynamic
+  padding state are not bundled.
 
 ```lua
 local sm = require("snowmoon")

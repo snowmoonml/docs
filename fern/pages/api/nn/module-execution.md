@@ -37,7 +37,11 @@ Module:half()
 `training_mode` returns the resolved boolean or `nil` if the mode has
 never been set. `call({ training = false }, ...)` overrides the mode for
 one invocation and its descendants. Gradient recording is controlled
-independently by [`sm.no_grad`](/api/autograd/no-grad).
+independently by [`sm.no_grad`](/api/autograd/no-grad). Modules whose mode
+is already set can be called inside `sm.vmap` (for example an
+`eval()`-mode `BatchNorm` applied per mapped example), because mode reads
+are allowed during `sm.vmap` and ONNX export capture; `Module:call` mode
+overrides remain eager-only.
 
 `named_modules` yields module paths and child modules, including the root
 at the empty path. `update_buffer` copies into a named registered buffer

@@ -64,7 +64,13 @@ unavailable.
 - CPU: `backend = "lua-heap"`, current `lua_heap_kb` /
   `current_lua_heap_bytes`, `peak_available = false`, and
   `peak_scope = "current-lua-heap-sample"`. Callers that want a peak must sample
-  during the workload and label the sampling scope explicitly.
+  during the workload and label the sampling scope explicitly. CPU tensor
+  storage accounting also reports `tensor_allocated_bytes`,
+  `tensor_peak_allocated_bytes`, `tensor_allocations`,
+  `tensor_live_allocations`, `tensor_frees`, `tensor_peak_available = true`,
+  and `tensor_peak_scope = "process-cumulative-cpu-storage"`. These counters
+  cover CPU tensor storage allocations from `sm.tensor`/`sm.zeros`/etc. across
+  the process lifetime and update when storage is finalized.
 - CUDA: `backend = "snowmoon-cuda-allocator"`, current/peak allocator byte
   counters (`allocated_bytes`, `reserved_bytes`, `cached_bytes`,
   `requested_bytes`, `peak_allocated_bytes`, `peak_reserved_bytes`,
@@ -214,10 +220,11 @@ fixed while expanding this matrix. Context parallelism and ring attention are
 available as eager-only first-order `sm.distributed` APIs (`ring` P2P online
 softmax and `all_gather` K/V modes) with two- and four-rank tests plus Llama
 training parity and an 8192-global-token tiny-model benchmark. They require
-equal contiguous time shards, support GQA and sliding-window/sink scope
-options, and do not yet cover user masks, packed document IDs, zigzag/head-tail
-load balancing, or a fused ring kernel. Production-scale 32k/64k/128k playbook
-long-context training recipes are therefore still not claimable. The
+equal contiguous time shards and support GQA, sliding windows and sinks,
+user masks, and packed document IDs. The benchmark results cover their named
+workload and configuration. Qualifying packed long-context training requires
+measuring document-ID gathering, per-rank memory, and step time at the
+intended context lengths. The
 storage/data probes measure temporary files and pageable host buffers, not
 persistent filesystem or pinned-DMA peak throughput. These hardware-specific
 figures are never used as portable thresholds.

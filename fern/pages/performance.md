@@ -72,8 +72,9 @@ in `sm.distributed` (`mode = "ring"` and `mode = "all_gather"`) and verified on
 two- and four-rank NVIDIA A10G processes plus two-rank A100; the ring benchmark
 `benchmarks/stage4/context_parallel.lua` runs a tiny two-layer Llama training
 step at global contexts 512 through 8192 on four A10G GPUs (local time up to
-2048, median ~267 ms at 8192 tokens). This is a correctness-first Lua-orchestrated
-ring implementation without a fused ring kernel, zigzag load balancing, or
-document masking; production-scale 32k/64k/128k playbook recipes are not yet
-claimable. See [Training diagnostics](/api/diagnostics) for the probe contracts
-and explicit limits.
+2048, median ~267 ms at 8192 tokens). The Lua-orchestrated ring supports
+document masking. It gathers document IDs in global time order, then applies
+the mask per exchanged attention block. The reported 8192-token run measures
+the tiny-model workload. Performance with packed documents and
+production-scale contexts requires separate measurements. See
+[Training diagnostics](/api/diagnostics) for the probe contracts.

@@ -16,6 +16,15 @@ Reads one Safetensors file or a sharded Safetensors index (`*.safetensors.index.
 - Set `options.float16 = "float32"` to widen stored F16 values to FP32. F16 NaNs become quiet FP32 NaNs. The reader rejects F16 by default.
 - `options.device` selects the returned tensor device (`"cpu"` default or `"cuda"` when available); sharded reads materialize all tensors on that device after validating the index/shards.
 - `options.dtype` casts every floating-point returned tensor to a floating dtype (`"float32"`, `"float64"`, `"float16"`, or `"bfloat16"`); non-floating tensors keep their stored dtype. The option validates before reading and composes with `float16 = "float32"` and `device`.
+- `options.mmap = true` maps the file or each shard in the index and returns
+  read-only zero-copy CPU tensor views when a native tensor's payload offset is
+  aligned for its dtype. Unaligned payloads, widened/extended encodings, and
+  explicit dtype/device conversions return copied tensors. Each zero-copy view
+  retains the mapping after the source file is closed, atomically replaced, or
+  removed. The mapping releases when the last view or alias is collected.
+  Treat mapped file contents as immutable and use atomic replacement for
+  updates. Writes to a read-only tensor raise. The same option is available
+  on `read_tensor` and `with_tensors`.
 
 ## Returns
 

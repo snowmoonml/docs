@@ -12,7 +12,8 @@ CudaGraph:close()
 
 Captures a fixed-signature CUDA inference region. Supply a dense list of
 tensor examples. Capture supports eligible pointwise operations, views,
-casts, reductions, softmax, and packed Linear projections. Inputs on replay
+casts, reductions, softmax, packed Linear projections, 2D/3D max/avg/adaptive
+pooling primitives, and `unfold3d`/`fold3d` volume windows. Inputs on replay
 must match the example shapes, dtypes, and device.
 
 `replay` stages new input values into captured buffers and returns

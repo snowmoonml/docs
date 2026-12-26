@@ -53,18 +53,26 @@ Snowmoon uses batched channels-last layouts. Conv3d and 3D pooling take
 `{batch, height, width, channels}`, and ConvTranspose3d takes
 `{batch, depth, height, width, channels}`.
 
-- Convolution options include `stride`, `padding`, `dilation`, `groups`,
-  `bias`, `seed`, and `device`. Spatial settings accept an integer or
-  one entry per spatial axis. Groups must divide both channel counts.
+- Convolution and transposed-convolution options include `stride`, `padding`,
+  `dilation`, `groups`, `bias`, `seed`, `device`, `dtype` (`"float32"`,
+  `"float64"`, or `"bfloat16"`), and supplied `weight`/`bias`. Spatial settings
+  accept an integer or one entry per spatial axis. Groups must divide both
+  channel counts. Float64 preserves output/gradient dtype on CPU/CUDA; BF16
+  keeps FP32 gradients.
 - Transposed convolution also accepts `output_padding`. A layer call can
   specify an `output_size` within the range allowed by stride.
 - Pooling defaults to stride equal to the kernel. Use `ceil_mode` to
   include a final partial window. Max pooling accepts dilation and routes
   gradients to the first maximum. Average pooling accepts
-  `count_include_pad` and `divisor_override`. Under
-  `sm.autocast({ activations = ... })`, eligible CUDA FP32 pooling outputs are
-  cast to the selected activation storage dtype while backward gradients stay
-  FP32.
+  `count_include_pad` and `divisor_override`. Pooling supports float32,
+  float64, and bfloat16 inputs; float64 preserves output/gradient dtype and
+  CPU/CUDA parity, while BF16 keeps FP32 gradients. Forward-mode JVP and
+  higher-order reverse-mode derivatives are supported for `pool3d` and
+  adaptive pooling (max and average, including ceil-mode windows), and ceil-mode
+  average `pool2d` uses separable window/divisor matrices for higher-order
+  adjoints. Under `sm.autocast({ activations = ... })`, eligible CUDA FP32
+  pooling outputs are cast to the selected activation storage dtype while
+  backward gradients stay FP32.
 - Adaptive pooling takes a scalar or a spatial size table. Omit an axis
   in the table to preserve that extent. Backward adds gradients from
   every pooling bin containing the input.
@@ -73,9 +81,12 @@ Snowmoon uses batched channels-last layouts. Conv3d and 3D pooling take
   `align_corners` settings.
 - `resize2d` takes a channels-last image or batch and a `{height, width}` pair.
   The default is `mode = "bilinear"` with `align_corners = false`. Use
-  `mode = "nearest"` for nearest-neighbor sampling. Floating inputs support gradients.
-  Under `sm.autocast({ activations = ... })`, eligible CUDA FP32 `resize2d`
-  outputs are cast to the selected activation storage dtype.
+  `mode = "nearest"` for nearest-neighbor sampling. Bilinear interpolation
+  accepts `float32`, `float64`, and `bfloat16` inputs, preserving float64
+  output/gradient dtype and composing with `sm.jit`, `sm.vmap`, and ONNX
+  export. Floating inputs support gradients. Under
+  `sm.autocast({ activations = ... })`, eligible CUDA FP32 `resize2d` outputs
+  are cast to the selected activation storage dtype.
 
 See the [engine guide](https://github.com/snowmoonml/snowmoonml/blob/main/docs/guide.md#learned-upsampling)
 for output shapes and resize coordinate conventions.
@@ -98,7 +109,8 @@ module with the same validation and autograd behavior. `Unfold1d` extracts
 `{batch, out_d, out_h, out_w, kd, kh, kw, channels}` from
 `{batch, depth, height, width, channels}` and `Fold3d` reconstructs the
 5D channels-last volume. All 1D/2D/3D modules and their functional wrappers
-accept `stride`, `padding`, and `dilation` and preserve autograd.
+accept `stride`, `padding`, and `dilation`, preserve autograd, and support
+float64 inputs/outputs/gradients on CPU and CUDA.
 
 Functional `sm.nn.unfold1d`/`fold1d`/`unfold2d`/`fold2d`/`unfold3d`/`fold3d`
 forms lower directly to their primitives and compose with `sm.jit`, `sm.vmap`, and ONNX export.
