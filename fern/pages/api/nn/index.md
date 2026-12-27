@@ -10,6 +10,7 @@ title: "Layers and losses"
 - [`sm.nn.cross_entropy`](/api/nn/cross-entropy)
 - [`sm.nn.binary_cross_entropy_with_logits`](/api/nn/binary-cross-entropy-with-logits)
 - [`sm.nn.ctc_decode`](/api/nn/ctc-decode)
+- [`sm.nn.ctc_beam_decode`](/api/nn/ctc-beam-decode)
 - [`sm.nn.ctc_loss`](/api/nn/ctc-loss)
 - [`sm.nn.Dropout` and `sm.nn.dropout`](/api/nn/dropout)
 - [`sm.nn.ELU` and `sm.nn.elu`](/api/nn/elu)

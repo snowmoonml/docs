@@ -49,4 +49,10 @@ assert(output:shape()[3] == 24 and hidden:shape()[1] == 4 and cell:shape()[1] ==
 
 
 `RNN` and `RNNCell` are vanilla tanh recurrent layers with the same bias,
-dtype, stacked, and bidirectional options as LSTM/GRU.
+dtype, stacked, and bidirectional options as LSTM/GRU. Under CUDA
+activation-storage autocast (`sm.autocast({ activations = ... })`), recurrent
+layers compute in FP32 internally and cast output sequences and hidden/cell
+states to the selected storage dtype while keeping parameter and input
+gradients in FP32; narrow BF16/FP16 inputs are promoted to FP32 for computation
+and cast back to the input storage dtype. Internal gate arithmetic stays wide
+so recurrent backward remains differentiable and numerically stable.

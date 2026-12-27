@@ -31,9 +31,9 @@ snowmoon doctor --require-cuda --json
 | Apple M1, Metal | FP32 device parity and a matched one-epoch MNIST run. |
 | Linux, CPU | Source build, CPU suite, and standalone training checks on Linux hosts. |
 | NVIDIA T4, compute 7.5 | CUDA FP32 suite, fresh-process checkpoint testing, and representative linalg/attention/KV-cache/ONNX/autograd/vmap/long-context regression suite on driver 620.70.10. |
-| NVIDIA A10/A10G, compute 8.6 | CUDA operator and training checks, FP32 and BF16 paths, exact resume fixtures, and representative regression suite. Four A10Gs ran context-parallel ring/all-gather attention and Llama training parity. |
+| NVIDIA A10/A10G, compute 8.6 | CUDA operator and training checks, FP32 and BF16 paths, exact resume fixtures, and representative regression suite. Four A10Gs ran context-parallel ring/all-gather attention (contiguous and zigzag partitions) and Llama training parity. |
 | Two NVIDIA A10Gs | NCCL data parallelism, sharded AdamW, and rank-local checkpoint restore. |
-| NVIDIA A100, H100, L4, and B200 | A100/H100 (8.0/9.0), L4 (8.9), and B200 (10.0) ran the representative linalg/decomposition/attention (incl. tiled BF16 opt-in)/KV-cache/ONNX/autograd/vmap/long-context suite on driver 620.70.10; L4 also ran the Speech Commands model-quality checks. T4 (7.5) ran the same suite with the expected unsupported-hardware path for tiled attention. Other driver branches remain unverified. |
+| NVIDIA A100, H100, L4, and B200 | A100/H100 (8.0/9.0), L4 (8.9), and B200 (10.0) ran the representative linalg/decomposition/attention (incl. tiled BF16 opt-in)/KV-cache/ONNX/autograd/vmap/long-context suite on driver 620.70.10; L4 also ran the Speech Commands model-quality checks and two-rank ring/all-gather zigzag context-parallel parity. T4 (7.5) ran the same suite with the expected unsupported-hardware path for tiled attention. Other driver branches remain unverified. |
 
 Focused dispatch checks on T4 and A10G used CUDA runtime and NVRTC 12.6 with driver API 13.5. Both devices matched the small CPU CTC fixture on the default CPU and opt-in device alignment paths. Both exercised the long-context attention threshold and explicit BF16 tensor products. The A10G exercised tiled training and the BF16 precision scopes. The T4 checked the corresponding unsupported-hardware errors. [CTC loss](/api/nn/ctc-loss) · [Attention](/api/nn/attention) · [Matmul precision](/api/runtime/matmul-precision)
 
@@ -50,4 +50,14 @@ See the individual runs for model, precision, and software details. [Development
 | Experimental execution paths | `sm.jit` specializes on tensor input signatures and fuses eligible untracked pointwise regions. Automatic recomputation and tiled attention have narrower eligibility than the eager path. |
 | AMD ROCm | Experimental. HIPRTC offline compilation passed for `gfx942` and `gfx1100`. GPU execution and training validation are deferred. |
 
-Use the [Lua API reference](/api) for individual signatures and [Numerical behavior](/numerics) for dtype and reproducibility rules.
+The repository's `benchmarks/phase0b/backend_matrix.json` records the explicit
+per-backend statuses (`verified_on_named_configuration`,
+`implemented_not_verified`, `test_unavailable_infrastructure`,
+`unsupported_by_design`) for core tensors, ONNX, DLPack, NCCL context
+parallelism (contiguous and zigzag partitions in ring/all-gather modes), CUDA
+activation-storage autocast, master-weight CPU offload, RMSNorm remat,
+WebDataset gzip, multi-node distributed execution, Metal/ROCm, and deferred
+complex tensors; `benchmarks/phase0b/check_backend_matrix.lua` validates the
+matrix schema and explicit-error contracts. Use the [Lua API
+reference](/api) for individual signatures and [Numerical
+behavior](/numerics) for dtype and reproducibility rules.

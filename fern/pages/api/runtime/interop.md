@@ -39,8 +39,14 @@ honored: `READ_ONLY` (bit 0) produces a read-only Snowmoon view, `IS_COPIED`
 sub-byte packed types are unsupported; higher flag bits are rejected as well.
 Versioned zero-copy pointers without `READ_ONLY` expose writable aliases, while
 legacy pointers remain read-only. Keep all aliases valid for the lifetime of
-shared storage. Zero-copy Snowmoon exports reuse one shared native deleter per
-ABI (bounded callback allocation across repeated export/release cycles).
+shared storage. Zero-copy Snowmoon exports reuse one LuaJIT callback per ABI.
+The consumer must invoke that callback on the Snowmoon LuaJIT thread while
+its state is still alive. Use a copied export when the consumer may release
+the last view on a worker thread. A copied export owns independent native
+storage and uses a native deleter.
+LibTorch 2.9.1 reads the data pointer directly on import. For a Snowmoon
+view with a nonzero `byte_offset`, use a copied export with that consumer.
+[LibTorch 2.9.1 DLPack conversion](https://github.com/pytorch/pytorch/blob/v2.9.1/aten/src/ATen/DLConvertor.cpp#L355-L383)
 Writable zero-copy Snowmoon aliases re-imported from the same managed
 pointer/handle share a storage version counter: Snowmoon writes through either
 alias invalidate saved tensors and raise the normal saved-version error during
@@ -91,7 +97,10 @@ export, `resize_axis_lookup` constant tables (nearest/bilinear `resize2d` and
 `depthwise2d` via NHWC/NCHW transposes and grouped `Conv`, `quantized_linear`
 via export-time dequantization of constant packed weights/scales (nonconstant
 buffers raise explicitly), `scatter`/`scatter_add` via `ScatterElements` and
-one-based-to-zero-based index conversion, fixed-capacity `nonzero_fixed` via
+one-based-to-zero-based index conversion, multi-output `chunk`/`split`/`unbind`
+graphs, arithmetic/decomposition fixtures for `remainder`/`fmod`/`floor_divide`,
+`isposinf`/`isneginf`/`nan_to_num` options, `cumprod`/`diff`, and `hypot`,
+fixed-capacity `nonzero_fixed` via
 `NonZero`+`Transpose`/`Shape`+`Slice`+`Pad`/`Concat`/`Reshape`,
 `masked_scatter` via dynamic `NonZero`+`Range`+`Gather`+`ScatterElements` over
 the flattened target (supporting broadcast masks and unused trailing source
@@ -164,7 +173,7 @@ NumPy 2.5.5; the engine itself remains Python-free). It invokes
 `tests/jit/onnx_validate.py`, which runs `onnx.checker.check_model(...,
 full_check=True)` and executes every graph with
 `onnx.reference.ReferenceEvaluator`, comparing integer/bool outputs exactly
-and floating outputs with dtype-appropriate tolerances. All 114 graphs in the
+and floating outputs with dtype-appropriate tolerances. All 148 graphs in the
 export fixture suite pass checker and reference execution (maximum observed
 float absolute error `3.81e-6`). The release suite runs the same validation
 when Python `onnx`/`numpy` are available and otherwise prints a skip notice.

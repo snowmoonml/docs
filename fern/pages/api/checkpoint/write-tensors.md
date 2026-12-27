@@ -35,6 +35,15 @@ framework.
   is ready. Readers with the previous index can still open its shards, which
   remain on disk. Use `weight_map` to locate the current generation's shards.
 
+If a sharded write fails before the index becomes visible, Snowmoon removes
+the shards created by that attempt. The index can already be visible when
+the final directory sync fails. Reopen it to identify the active generation
+before retrying. A later write to the same index can reclaim shards from an
+interrupted attempt that had yet to reach index publication. It keeps shards
+if the interruption occurred during index publication, when the index may
+already have been visible. If retained shards block a retry,
+`overwrite = true` writes a fresh generation.
+
 ## Returns
 
 No values. Each file is published atomically (shards first, then the index).

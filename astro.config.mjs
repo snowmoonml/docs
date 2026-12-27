@@ -32,6 +32,7 @@ export default defineConfig({
             { slug: 'api/data/batches' },
             { slug: 'api/data/stream' },
             { slug: 'api/data/webdataset' },
+            { slug: 'api/data/npy' },
             { slug: 'api/data/prefetch' },
             { label: 'Native operator context', collapsed: true, items: [{ autogenerate: { directory: 'api/extension' } }] },
             { label: 'Audio and metrics', collapsed: true, items: [{ autogenerate: { directory: 'api/audio' } }] },

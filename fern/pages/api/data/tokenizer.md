@@ -705,11 +705,40 @@ detection. A BPE layout uses `vocab.json` and `merges.txt`; a WordPiece layout
 uses `vocab.txt`; a SentencePiece layout uses one recognized model file:
 `tokenizer.model`, `spiece.model`, `sentencepiece.bpe.model`, `spm.model`, or
 `vocabulary.spm` (the KerasHub asset name). Mixing layouts without `kind`, or
-providing multiple SentencePiece model files, raises an ambiguity error. A
-directory containing only `tokenizer.json` remains an explicit unsupported
-error; when a recognized model/classic layout is present, `tokenizer.json` is
-ignored and Snowmoon loads the native files. SentencePiece model files can
-also be loaded directly with `sm.tokenizer.load_sentencepiece`.
+providing multiple SentencePiece model files, raises an ambiguity error.
+When a recognized classic/SentencePiece layout is present, `tokenizer.json` is
+ignored and Snowmoon loads the native files. A directory containing only
+`tokenizer.json` loads the pipeline described by its `model.type`: byte-level
+BPE (`model.type = "BPE"`) or BERT WordPiece (`model.type = "WordPiece"`).
+Passing `kind = "bpe"` or `kind = "wordpiece"` with only `tokenizer.json` loads
+the matching pipeline and rejects a different model type explicitly.
+For BPE, the JSON loader supports dense zero-based `model.vocab`, string or
+two-token-array `model.merges`, optional `added_tokens` with dense IDs,
+`normalizer = null`, `Lowercase`, or `Sequence` wrappers, `ByteLevel`
+pretokenizer/decoder with `use_regex = true`, and a `TemplateProcessing`
+post-processor without special-token templates. For WordPiece, it supports
+dense zero-based `model.vocab`, string/null `model.unk_token`,
+`continuing_subword_prefix = "##"` (or absent/null), positive
+`max_input_chars_per_word`, `normalizer = null`, `Lowercase`, `BertNormalizer`
+(`clean_text = true`, `handle_chinese_chars`, `lowercase`, and
+`strip_accents` with `null` meaning "follow `lowercase`"), or sequences of
+those normalizers, `BertPreTokenizer`, a `WordPiece` decoder with prefix `##`
+and `cleanup = true`, and a `TemplateProcessing` post-processor whose single
+template is `[CLS] A [SEP]` and pair template is
+`[CLS] A [SEP] B [SEP]` (with matching special-token IDs in `model.vocab`).
+The same optional `tokenizer_config.json`, `special_tokens_map.json`, and
+`added_tokens.json` roles/behavior files are honored and validated for both
+pipelines. `model.type` values other than `"BPE"` and `"WordPiece"` (such as
+`"Unigram"`), NFC or other unsupported normalizers, unsupported pre-tokenizers
+or decoders, WordPiece prefixes other than `##`, nonstandard WordPiece
+post-processor templates, BPE `post_processor` special-token templates,
+`byte_fallback`, `fuse_unk`, BPE prefix/suffix fields, active BPE dropout,
+configured JSON padding or truncation, and non-ByteLevel BPE tokenizers are
+rejected with explicit errors. Apply padding and truncation when encoding.
+Without an explicit unknown-token role, a null BPE `model.unk_token` disables
+unknown-token substitution. SentencePiece
+model files can also be loaded directly with
+`sm.tokenizer.load_sentencepiece`.
 
 The directory loader also reads these optional files when present:
 
@@ -783,8 +812,11 @@ SentencePiece model loading, encoding, normalization, decoding, stochastic
 `sample_encode`, Unigram/BPE/WORD/CHAR training (identity or custom TSV
 normalization), protobuf `.model` / `.vocab` serialization, structured batch
 encoding, and automatic directory loading in `from_pretrained` are supported for existing
-UNIGRAM, BPE, WORD, and CHAR `.model` files. `tokenizer.json` pipelines, TF-Text threshold-style
-WordPiece learner options, and remote hub downloads are not bundled. Supply vocabulary/merges/vocab.txt/`.model` files or a saved state
-table, or train a BPE/WordPiece tokenizer with `train_bpe`/`train_wordpiece`.
+UNIGRAM, BPE, WORD, and CHAR `.model` files. Byte-level BPE and BERT
+WordPiece `tokenizer.json` pipelines are supported as described above;
+Unigram `tokenizer.json` pipelines, TF-Text threshold-style WordPiece learner
+options, and remote hub downloads are not bundled. Supply
+vocabulary/merges/vocab.txt/`.model` files or a saved state table, or train a
+BPE/WordPiece tokenizer with `train_bpe`/`train_wordpiece`.
 All tokenizers are eager Lua host helpers and do not create device tensors
 except through explicit structured batch encoding options.

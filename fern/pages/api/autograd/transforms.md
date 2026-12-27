@@ -66,7 +66,10 @@ JIT composition, and `out_axes` behavior. Bidirectional layers such as
 creation for `RNN`/`GRU`/`LSTM` and cell modules, fixed-capacity `nonzero`
 (`nonzero_fixed`) via per-example packing, and linalg composites built from
 batched primitives such as `inv`, `det`, `qr`, `svd`, `eigh`, `pinv`,
-`matrix_power`, `solve`, and `solve_triangular`.
+`matrix_power`, `solve`, and `solve_triangular`. Random sampling and keyed
+dropout fall back to per-example execution when their mapping rule reports
+that randomness is unavailable inside `vmap`, matching the corresponding
+per-example draws for explicit keys, seeded generators, and keyed dropout.
 
 ```lua
 local sm = require("snowmoon")

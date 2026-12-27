@@ -6,6 +6,7 @@ title: "sm.nn.KVCache"
 sm.nn.KVCache(options)
 KVCache:length()
 KVCache:capacity()
+KVCache:allocated_capacity()
 KVCache:window_size()
 KVCache:sink_tokens()
 KVCache:retained_length()
@@ -28,7 +29,15 @@ positions. Use `length()` as the logical position offset before appending.
 `truncate(n)` retains a prefix, and `reset()` clears the length while
 reusing allocated buffers.
 
-By default the cache stores the full dense prefix. Set optional positive
+By default the cache stores the full dense prefix using lazy backing growth:
+`allocated_capacity()` starts at `0` and grows as needed up to the logical
+`capacity()`, preserving earlier entries and reusing grown buffers across
+`truncate`/`reset`. A failed append leaves the populated prefix and backing
+capacity available for a retry. `reorder(sources)` copies live entries into
+the requested batch order and preserves the backing capacity. Duplicate row
+indices let beams share a prefix and append their own suffixes. An identity
+order supplied as a Lua array or CPU index tensor reuses the current buffers.
+Set optional positive
 `window_size` and non-negative `sink_tokens` (requires `window_size`) to
 enable compact retention: only the first `sink_tokens` positions and the most
 recent `window_size` positions of the logical sequence are stored for future

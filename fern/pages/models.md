@@ -70,14 +70,24 @@ Continue with [checkpointing](/checkpoints) to save training state or
 pick a [dataset example](/examples) for a larger model.
 Look up [layer shapes and optimizer defaults](/nn-reference) as you adapt the model.
 
-## GPT-2, BERT, DistilBERT, GPT-J, OPT, GPT-NeoX, T5, and Llama pretrained state mapping
+## GPT-2, BERT, DistilBERT, GPT-J, OPT, GPT-NeoX, T5, BLOOM, Falcon, ViT, and Llama pretrained state mapping
 
 The engine includes local HuggingFace config/state-dict adapters. Their
 `save_pretrained(model, directory, options)` exporters stage the full file set
 (config, single/sharded Safetensors files, and index metadata) in a temporary
 sibling directory, then atomically replace the target directory while preserving
-unrelated existing files such as tokenizer assets; failed or interrupted writes
-leave the previous directory untouched and remove staging files.
+unrelated existing files such as tokenizer assets. A failure before the swap
+leaves the previous directory available.
+
+Use `max_shard_size` to write `model.safetensors.index.json` and its shards.
+Omit it to write the single `model.safetensors` file. With `overwrite = true`,
+switching layouts retires the previous canonical file or index in the same
+swap. Prior shard files remain available for readers holding an earlier index.
+Use the `weights` option to save or load a separate, explicitly named export.
+The next save to the same directory reclaims interrupted staging copies and
+retired directories when their recorded identities match. If a save reports
+a filesystem sync error, check the active directory before retrying. The
+atomic swap can already be visible.
 
 - `require("examples.gpt2.gpt2_model")` exposes `config_from_hf(config)`,
   `new(config, device)`, `load_hf_weights(model, path_or_tensors)`,
@@ -109,10 +119,8 @@ leave the previous directory untouched and remove staging files.
   stream, and sampler identity so changed artifacts are rejected while
   directory relocation with matching identity is allowed. Legacy checkpoints
   without the versioned identity/sampler fields are rejected for an explicit
-  restart. `save_pretrained` preflights the complete output set (weights,
-  sharded shards, index, and config), rejects directory targets and
-  overwrite-disabled collisions before writing, and publishes config
-  atomically after weights.
+  restart. `save_pretrained` rejects directory targets and
+  overwrite-disabled collisions and publishes weights and config together.
 - `require("examples.bert.bert_model")` provides BERT config/weight mapping
   (`config_from_hf`, `new`, `new_mlm`, `new_for_sequence_classification`,
   `new_for_token_classification`, `new_for_question_answering`,
@@ -192,7 +200,32 @@ leave the previous directory untouched and remove staging files.
   `examples/gpt_neox/train.lua` trains/resumes deterministic next-token runs
   with exact sampler v2, model/tokenizer/data/precision identity pinning, and
   context-preserving export. The independent NumPy fixture covers logits,
-  masks, cache split parity, compiled forwards, and persistence.
+  masks, cache split parity, compiled forwards, and persistence. Real
+  `EleutherAI/pythia-14m` `config.json` + `model.safetensors` loading is
+  additionally verified by the NumPy parity fixture when
+  `SNOWMOON_PYTHIA14M_DIR` points at the downloaded checkpoint directory.
+- `require("examples.bloom.bloom_model")` provides BLOOM causal decoder
+  config/weight mapping (`config_from_hf`, `new`, `load_hf_weights`,
+  `hf_tensors`, `save_pretrained`, `from_pretrained`) for HuggingFace BLOOM
+  checkpoints: `n_embed`/`n_layer`/`n_head` and standard config aliases,
+  interleaved fused QKV projection weights with biases, ALiBi head slopes
+  (including non-power-of-two head counts), GELU-tanh MLP, pre-LayerNorm
+  residual blocks with `apply_residual_connection_post_layernorm`, tied or
+  untied output heads (BLOOM defaults tied), `hidden_dropout` and
+  `attention_dropout` modules disabled under `model:eval()` (in training,
+  attention dropout is applied to the attention context before output
+  projection), and `pretraining_tp = 1` validation. Bare HF BLOOM state-dict
+  keys (`word_embeddings.weight`, `h.0...`, `ln_f...`) and
+  `transformer.`-prefixed keys are accepted; tied exports omit `lm_head.weight`
+  like HuggingFace checkpoints while untied exports include it. Cached
+  prefill/decode uses the local `KVCache` layout, with chunk or full-key
+  padding masks, and `float32`/`float64` configs are supported plus CUDA
+  `bfloat16` execution. `examples/bloom/generate.lua` runs cached
+  greedy/sampling generation and `examples/bloom/train.lua` trains/resumes
+  deterministic next-token runs with exact sampler v2,
+  model/tokenizer/data/precision identity pinning, and context-preserving
+  export. The independent NumPy fixture covers logits, padding masks, cache
+  split parity, compiled forwards, tied/untied mapping, and persistence.
 - `require("examples.t5.t5_model")` provides T5 encoder-decoder config/weight
   mapping (`config_from_hf`, `new`, `load_hf_weights`, `hf_tensors`,
   `save_pretrained`, `from_pretrained`) for HuggingFace T5 checkpoints:
@@ -208,6 +241,36 @@ leave the previous directory untouched and remove staging files.
   architecture-preserving Safetensors export. An independent NumPy fixture
   covers encoder-decoder logits, masks, cache split parity, compiled forwards,
   and persistence.
+- `require("examples.falcon.falcon_model")` provides Falcon causal decoder
+  config/weight mapping (`config_from_hf`, `new`, `load_hf_weights`,
+  `hf_tensors`, `save_pretrained`, `from_pretrained`) for HuggingFace Falcon
+  checkpoints: ALiBi or rotary attention (`alibi`, `rope_theta`, linear
+  `rope_scaling`; dynamic scaling is explicitly unsupported), multi-query and
+  GQA/new-decoder-architecture fused QKV layouts, parallel or sequential
+  residual blocks, optional linear biases, exact-GELU MLP, tied or untied LM
+  heads, `transformer.`-prefixed and bare state-dict keys, padding masks,
+  local KV-cache prefill/decode, compiled forwards, and `float32`/`float64`/
+  CUDA `bfloat16` execution. `examples/falcon/generate.lua` runs cached
+  greedy/sampling generation and `examples/falcon/train.lua` trains/resumes
+  deterministic next-token runs with exact sampler v2,
+  model/tokenizer/data/precision identity pinning, and context-preserving
+  export. Independent NumPy fixtures cover rotary multi-query and ALiBi biased
+  non-parallel paths, masks, cache split parity, GQA construction, compiled
+  forwards, and persistence.
+- `require("examples.vit.vit_model")` provides Vision Transformer config/weight
+  mapping (`config_from_hf`, `new`, `new_for_image_classification`,
+  `load_hf_weights`, `hf_tensors`, `save_pretrained`, `from_pretrained`) for
+  HuggingFace ViT checkpoints. It supports `hidden_act` values `gelu`,
+  `gelu_new`, `relu`, `silu`, and `quick_gelu`, fixed `image_size`/`patch_size`
+  pairs, NCHW `pixel_values` transposed internally to channels-last Conv2d,
+  class/position embeddings, pre-LayerNorm encoder blocks, optional QKV biases,
+  pooler output for base `ViTModel`, image-classification logits for
+  `ViTForImageClassification`, dropout config fields, compiled forwards, and
+  atomic persistence. Independent NumPy fixtures cover base sequence/pooler and
+  classifier outputs, HF state keys (including projection weight transposition),
+  compiled forwards, dropout modes, and persistence. Position-encoding
+  interpolation for non-native image resolutions is not implemented and raises
+  an explicit shape error.
 - `require("examples.llama.llama_model")` provides the Llama config/weight
   mapping with RoPE/rope-scaling, GQA, tied embeddings, optional biases, and
   context-parallel document IDs; Llama also supports `float32`, `float64`, and

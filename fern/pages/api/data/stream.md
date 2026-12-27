@@ -96,7 +96,11 @@ to replace content hashing with an external version token. The source identity
 is `bytes-v1:chunk_size=<n>:...`. Cursors are byte offsets at
 chunk boundaries (or EOF); `validate_cursor` rejects non-boundary offsets.
 `read(offset)` returns `chunk, next_offset`, detecting truncated or changed
-files, and `close()` releases the file handle and is idempotent.
+files, and `close()` releases the file handle and is idempotent. Files beginning
+with the gzip magic are decompressed transparently through system zlib with
+the `bytes-gzip-v1:` identity prefix, decompressed cursors/chunks, and raw
+compressed-byte hashing; `drop_last` and external `fingerprint` semantics match
+plain byte sources.
 
 ## `sm.data.bytes_write(path, data, options)`
 
@@ -114,6 +118,14 @@ The last line may omit its newline. Restore validates the byte offset
 and reads future records from that boundary. The source remains open
 until `source:close()` or garbage collection.
 
+Files whose first two bytes are the gzip magic are decompressed
+transparently through system zlib (`libz`), with cursors and
+`max_line_bytes`/`skip_blank`/`strip_cr`/`comment` semantics measured over
+the uncompressed byte stream. Gzip fingerprints use the `lines-gzip-v1:`
+prefix, record the uncompressed size, and hash the raw compressed file
+bytes in bounded memory; plain line sources never load zlib. JSONL and CSV
+sources inherit this gzip support through their line source.
+
 Opening a file computes a content fingerprint in bounded memory. An
 identical relocated file can resume. Pass `options.fingerprint` if you
 already have a verified immutable content identity and want to skip
@@ -124,6 +136,13 @@ characters (fingerprint settings). JSONL sources forward `skip_blank`,
 `max_line_bytes`, `strip_cr`, and `skip_rows`; CSV sources support `skip_blank`,
 `max_line_bytes`, and `skip_rows`; multiline quoted CSV fields preserve their
 embedded blank lines.
+
+## Gzip output
+
+`json_write`, `jsonl_write`, `lines_write`, `bytes_write`, `csv_write`, and
+`tsv_write` accept `gzip = true` to write atomic gzip-compressed output via
+system zlib (optional `compression_level` 0–9 requires `gzip = true`); gzip output cannot be appended and still enforces overwrite
+protection. All corresponding readers auto-detect the gzip magic bytes.
 
 ## `sm.data.jsonl(path, options)`
 
@@ -177,10 +196,20 @@ the record's byte offset.
   non-empty dense array of unique non-empty column names. `header()` returns the
   projected header, missing/ambiguous columns and short records raise explicit
   errors, and the derived fingerprint includes the selected column list.
+- `types` requires `header = true` and is a non-empty table mapping column names
+  to `"string"`, `"int32"`, `"int64"`, `"float32"`, `"float64"`, or `"bool"`.
+  Values convert per row: integers require decimal digits within the exact Lua
+  integer range (int32 additionally enforces its 32-bit range), floats require
+  finite numeric text (float32 rounds through single precision), and booleans
+  accept case-insensitive `true`/`false`/`1`/`0`. Invalid values raise errors
+  naming the column type and record byte offset; untyped columns remain
+  strings. Type mappings are validated against header names and included in the
+  fingerprint.
 - `fingerprint` passes an externally verified immutable content identity
   through to the underlying line source.
-- The derived fingerprint includes `skip_rows`, delimiter/quote byte codes,
-  header mode, and the line-source fingerprint.
+- The derived fingerprint includes `skip_rows`, selected columns, type
+  mappings, delimiter/quote byte codes, header mode, and the line-source
+  fingerprint.
 - `max_columns` optionally caps the number of parsed fields per record;
   `skip_blank`, `max_line_bytes`, `comment`, and `trim_whitespace = true`
   (trims spaces/tabs around unquoted fields, preserving quoted fields) are also
@@ -510,8 +539,10 @@ source and rejects negative/non-integer indices.
 
 Reads a JSON file containing a top-level array and exposes its entries as a
 checkpointable array source. Nested arrays/objects are copied to plain Lua
-tables with `null` preserved as `json.null`. Options accept `max_depth`; the
-fingerprint is `array-v1:json-v1:<content-digest>`.
+tables with `null` preserved as `json.null`. Options accept `max_depth`. Files
+with the gzip magic bytes are decompressed through system zlib (decompressed
+content digest, `array-v1:json-gzip-v1:<content-digest>`); plain files use
+`array-v1:json-v1:<content-digest>`.
 
 
 ## `sm.data.repeat_each(source, options)`

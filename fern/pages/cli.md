@@ -26,6 +26,6 @@ Extensions resolve to executables named `snowmoon-<command>` on `PATH`. For Note
 
 ## Fix common setup errors
 
-- **`snowmoon` command missing.** Run `./install --check` from the engine checkout, then `./install`. Add `$HOME/.local/bin` to `PATH` if you used the default prefix.
+- **`snowmoon` command missing.** Add `$HOME/.local/bin` to `PATH` if you used the default prefix. For a source build, run `make check-install` and `make install` from the checkout. [Engine installation](/engine)
 - **Notebook command missing.** Install Notebook and make sure its launcher is on `PATH`. Follow the [Notebook setup](/notebook).
 - **CUDA libraries missing.** Run `snowmoon doctor --cuda-lib-dir DIR --require-cuda` with your toolkit installation. See the [CUDA guide](/cuda).

@@ -3,19 +3,31 @@ title: Install Snowmoon ML
 description: Install Snowmoon ML and run a first training example.
 ---
 
-## Install from source
+## Install a prebuilt release
 
-Clone the [engine repository](https://github.com/snowmoonml/snowmoonml) on
-64-bit macOS or Linux. The installer checks Git, GNU Make, a C compiler,
-and LuaRocks. Run these commands from the checkout.
+When prebuilt assets are available on [GitHub Releases](https://github.com/snowmoonml/snowmoonml/releases),
+install on macOS ARM64 or Linux x86-64 without a compiler or LuaRocks.
 
 ```sh
-./install
-snowmoon doctor
+curl -fsSL https://github.com/snowmoonml/snowmoonml/releases/latest/download/install.sh -o snowmoon-install.sh &&
+  sh snowmoon-install.sh
+```
+
+## Build from source
+
+Clone the [engine repository](https://github.com/snowmoonml/snowmoonml) on
+64-bit macOS or Linux. The build checks Git, GNU Make, a C compiler,
+and LuaRocks.
+
+```sh
+git clone https://github.com/snowmoonml/snowmoonml.git
+cd snowmoonml
+make install
 ```
 
 If the shell cannot find `snowmoon`, add `$HOME/.local/bin` to `PATH`.
-Run `./install --check` to check prerequisites before building.
+Run `snowmoon doctor` to verify the installation. From the checkout,
+`make check-install` checks build prerequisites.
 
 ## Run a Lua script
 

@@ -33,8 +33,11 @@ target verification. The callback owns any caches and should reset them when
 `context.first` is true; use one `sm.nn.KVCache` per cached attention layer.
 Beam search, beam sampling, diverse group beam search, and constrained beam
 search require a `{ logits, cache }` hook with a cache supporting
-`reorder(sources)`; after each step Snowmoon reorders cache rows to the
-selected source beams. Greedy/sampling forwards may return a plain logits
+`reorder(sources)`. After each step, Snowmoon reorders cache rows to the
+selected source beams. `sm.nn.KVCache:reorder` accepts one one-based source
+row per destination row, including repeat selections when beams share a
+prefix. It reorders the populated keys and values while preserving the
+cached sequence length. Greedy/sampling forwards may return plain logits
 tensor or a cache table; speculative decoding uses `{ logits, cache }` with
 `truncate(length)` for target rollback and optional assistant cache tables.
 

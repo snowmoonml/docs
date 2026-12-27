@@ -6,8 +6,9 @@ description: Diagnose setup, tensor, training, and Notebook problems.
 ## The launcher cannot find Snowmoon or Notebook
 
 Run `snowmoon doctor` to check the LuaJIT runtime and engine module. If the
-shell cannot find the launcher, run `./install --check` from the engine
-checkout and verify the install prefix is on `PATH`. If `require("snowmoon")`
+shell cannot find the launcher, verify the install's `bin` directory is on
+`PATH`. For a source build, run `make check-install` from the engine checkout.
+If `require("snowmoon")`
 fails in a cell, set the engine's absolute module path before launching
 Notebook. [Engine installation](/engine) · [Notebook module path](/notebook#use-the-engine-in-a-cell)
 

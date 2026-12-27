@@ -116,7 +116,7 @@ configurable `split_summaries`. ROUGE types include `rouge1` through `rouge9`
 | --- | --- | --- |
 | `rouge_types` | `{"rouge1","rouge2","rougeL","rougeLsum"}` | Dense non-empty array of unique score names: `rouge1`..`rouge9`, `rougeL`, or `rougeLsum`. |
 | `use_stemmer` | `false` | When `true`, tokens longer than 3 characters are stemmed with the NLTK `PorterStemmer` (`NLTK_EXTENSIONS`) algorithm before n-gram/LCS scoring. |
-| `split_summaries` | `false` | When `false`, ROUGE-Lsum splits summaries on newlines (empty lines dropped). When `true`, summaries are split into sentences with a deterministic sentence boundary splitter matching the NLTK Punkt sentence segmentation used by rouge-score on abbreviations, decimals, quotes, line breaks, and ellipses (verified by the `split_summaries=True` fixture cases). |
+| `split_summaries` | `false` | When `false`, ROUGE-Lsum splits summaries on newlines (empty lines dropped). When `true`, summaries are split into sentences with a deterministic sentence boundary splitter matching the NLTK Punkt sentence segmentation used by rouge-score on abbreviations, initials, dotted acronyms, decimals, quotes, line breaks, and ellipses (verified by the `split_summaries=True` fixture cases). |
 
 `update(references, predictions)` accepts equal-length dense arrays of
 prediction strings and per-segment references (a string for single reference or

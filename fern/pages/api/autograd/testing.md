@@ -7,8 +7,10 @@ sm.testing.opcheck(operator, inputs, options)
 sm.testing.gradcheck(fn, inputs, options)
 sm.testing.profile(fn, ...)
 sm.testing.profile_cuda(fn, ...)
+sm.testing.profile_trace(report, options)
 sm.profile(fn, ...)
 sm.profile_cuda(fn, ...)
+sm.profile_trace(report, options)
 sm.testing.allclose(actual, expected, options)
 sm.allclose(actual, expected, options)
 Tensor:allclose(other, options)
@@ -80,8 +82,17 @@ does not force collection and excludes allocator/cache reservations).
 `tensor_allocated_bytes_delta`, `tensor_peak_allocated_bytes_before`/
 `tensor_peak_allocated_bytes_after`, and `tensor_allocations_before`/
 `tensor_allocations_after` report process-wide CPU tensor storage counters
-around the call. Parallel asynchronous GPU work is not included in CPU-clock
-timings; synchronize explicitly before timing GPU segments.
+around the call. Each report also carries an `events` array with one
+`{ name, start_ms, duration_ms, depth, allocations, allocated_bytes }` record
+per timed operation call. `sm.testing.profile_trace(report, options)` (also
+`sm.profile_trace(report, options)`) serializes those events to a Chrome Trace
+JSON string with `traceEvents` complete (`X`) events in microseconds and
+`displayTimeUnit = "ms"`; it validates report event fields and raises explicit
+errors for malformed reports. By default it also appends two
+`snowmoon.memory` counter (`C`) events with before/after Lua heap, CPU tensor
+storage allocated/peak/allocations, and CUDA allocator snapshot counters when
+present; pass `{ memory = false }` to export only operation timeline events. Parallel asynchronous GPU work is not included
+in CPU-clock timings; synchronize explicitly before timing GPU segments.
 
 ## CUDA event profiling
 
@@ -98,7 +109,8 @@ storage counters (`tensor_allocated_bytes_before`/`_after`/`_delta`,
 `memory_before`/`memory_after` (allocated/reserved/peak counters reported by
 the CUDA allocator) captured around the call. Metadata/view operations
 report zero GPU time without recording events, avoiding view-event overhead in
-the timeline. Event-recording overhead makes very small
+the timeline; `report.events` and `sm.profile_trace(report)` include the timed
+GPU operations and memory counter snapshots. Event-recording overhead makes very small
 kernels appear larger; use it to compare relative GPU costs and nested op
 shares, not as a grader threshold. Nested profiling and capture/replay are
 rejected.

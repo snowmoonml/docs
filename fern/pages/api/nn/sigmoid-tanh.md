@@ -5,6 +5,8 @@ title: "Sigmoid and Tanh modules"
 ```lua
 sm.nn.Sigmoid()
 sm.nn.sigmoid(input)
+sm.sigmoid_(destination)
+Tensor:sigmoid_()
 sm.nn.Tanh()
 sm.nn.tanh(input)
 sm.nn.Softplus()

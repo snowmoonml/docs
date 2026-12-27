@@ -6,6 +6,8 @@ title: "sm.nn.ReLU"
 sm.nn.ReLU()
 sm.nn.relu(input)
 Tensor:relu()
+sm.relu_(destination)
+Tensor:relu_()
 ```
 
 Constructs a rectified linear unit and its functional and Tensor-method forms.

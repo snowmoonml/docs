@@ -6,7 +6,7 @@ title: "sm.data.wav.load"
 sm.data.wav.load(path)
 ```
 
-Reads a mono or multichannel 8/16/24/32-bit PCM or 32-bit IEEE float WAV file
+Reads a mono or multichannel 8/16/24/32-bit PCM or 32/64-bit IEEE float WAV file
 and decodes it.
 
 ## Returns

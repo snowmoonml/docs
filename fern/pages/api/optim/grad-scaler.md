@@ -5,6 +5,7 @@ title: "sm.optim.GradScaler"
 ```lua
 sm.optim.GradScaler(options)
 sm.optim.MasterWeights(parameters, options)
+MasterWeights:step(optimizer, options)
 GradScaler:get_scale()
 GradScaler:scale(loss)
 GradScaler:step(optimizer, options)
@@ -59,8 +60,16 @@ closure.
 Wraps a dense array of independent low-precision (`float16`/`bfloat16`) or
 `float32`/`float64` CPU/CUDA parameter tensors with separate master leaf tensors
 for optimizer updates. `options.dtype` selects master precision (`"float32"`
-default or `"float64"`); float64 sources require float64 masters. All masters
-stay on their source device.
+default or `"float64"`); float64 sources require float64 masters. `options.device`
+selects master storage: `"source"` (default, per-source device), `"cpu"`, or
+`"cuda"`. `device = "cpu"` keeps optimizer parameters and optimizer state in
+CPU memory while model parameters remain on CUDA; `load_from_model`,
+`sync_gradients`, and `copy_to_model` move values and gradients between source
+and master devices with dtype conversion before or after the transfer.
+`sync_gradients` validates source gradient shape and device before atomically
+replacing master gradients, so invalid entries cannot partially mutate
+offloaded masters. State dictionaries preserve master dtype and diagnostic
+device checks; restore moves values onto each configured master device.
 
 Methods:
 
@@ -72,6 +81,12 @@ Methods:
   missing source gradients clear the corresponding master gradient.
 - `master:copy_to_model()` writes master values back into source parameters
   using each parameter's original dtype.
+- `master:step(optimizer, options)` validates that the optimizer owns exactly
+  the master parameters, calls `sync_gradients()`, applies `optimizer:step()`
+  (or `options.scaler:step(optimizer)` when a `GradScaler` is supplied), and
+  copies applied master updates back to the model unless
+  `options.copy_to_model = false`. It returns whether an update was applied,
+  so a scaled overflow skips both optimizer mutation and model copy.
 - `master:state_dict()`, `master:prepare_load_state_dict(state)`, and
   `master:load_state_dict(state)` validate and checkpoint the masters and their
   dtype as a checkpoint component; restores require matching master dtype.

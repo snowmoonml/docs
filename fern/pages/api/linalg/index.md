@@ -388,10 +388,11 @@ With `left = false`, the right-hand side has shape `{..., rows, n}` and the
 result solves `X * matrix = right_hand_side`. Leading right-hand-side batch
 axes right-align and broadcast against the matrix batch axes. A shared matrix
 of shape `{rows, n}` broadcasts across the whole batch. Contiguous untracked
-CPU left solves use direct forward or back substitution; right solves with
-right-aligned broadcast batch shapes also use direct CPU substitution into one
-result allocation. Tracked/transformed/CUDA right solves use
-the composition path, which supports gradients and JIT.
+CPU left solves use direct forward or back substitution, including shared or
+broadcast vector/matrix right-hand sides in one result allocation; right solves
+with right-aligned broadcast batch shapes also use direct CPU substitution into
+one result allocation. Tracked/transformed/CUDA solves use the composition
+path, which supports gradients and JIT.
 
 `sm.linalg.slogdet(matrix)` returns `sign` and `log(abs(det))` tensors with the
 matrix batch shape; singular matrices return `sign = 0` and `logabs = -inf`,
@@ -501,38 +502,47 @@ by rank-1, and rank-3 batched matrix-product shortcuts.
 
 `sm.linalg.cg(matrix, right_hand_side, options)` solves symmetric
 positive-definite systems with eager conjugate gradient iterations. `matrix`
-may be a 2D square matrix or a batched matrix `{..., n, n}`; `right_hand_side`
-may be a vector `{..., n}` or matrix `{..., n, k}` whose leading batch axes
-right-align and broadcast to the matrix batch dimensions (vector right-hand
-sides may omit batch axes; shared matrix right-hand sides use explicit size-1
-leading batch axes). It returns the
-solution (same vector/matrix shape convention), the maximum iteration count
-across solved systems, and the maximum final residual norm. Options accept
-`max_iterations` (default `max(1, 4*n)`), `tolerance` (relative residual
-threshold, default `1e-6`), `x0` (optional initial-guess vector/matrix matching
-the right-hand-side shape and allowing the same batch broadcasting; warm starts
-return zero iterations when already converged), and `preconditioner` (`"jacobi"`
-diagonal inverse or a callable `M^{-1}(r)` applied to each system vector).
-Jacobi requires positive finite diagonal entries; callable preconditioners are
+may be a 2D square matrix, a batched matrix `{..., n, n}`, or a **matrix-free
+operator** callable `apply(x)` receiving a vector tensor `{n}` and returning a
+tensor of the same shape, dtype, and device. For a tensor `matrix`,
+`right_hand_side` may be a vector `{..., n}` or matrix `{..., n, k}` whose
+leading batch axes right-align and broadcast to the matrix batch dimensions
+(vector right-hand sides may omit batch axes; shared matrix right-hand sides
+use explicit size-1 leading batch axes). Matrix-free operators accept only a
+vector `{n}` or 2D matrix `{n, k}` right-hand side (matrix columns are solved
+by calling the operator with one `{n}` vector at a time); batched right-hand
+sides require a tensor matrix. It returns the solution (same vector/matrix
+shape convention), the maximum iteration count across solved systems, and the
+maximum final residual norm. Options accept `max_iterations` (default
+`max(1, 4*n)`), `tolerance` (relative residual threshold, default `1e-6`),
+`x0` (optional initial-guess vector/matrix matching the right-hand-side shape
+and allowing the same batch broadcasting; warm starts return zero iterations
+when already converged), and `preconditioner` (`"jacobi"` diagonal inverse or a
+callable `M^{-1}(r)` applied to each system vector). Jacobi requires a tensor
+matrix with positive finite diagonal entries; callable preconditioners are
 validated for shape, device, dtype, and positive-definite inner product.
-Inputs must be float32/float64 on the same device; JIT capture and replay are
-rejected.
+Matrix-free operator results are validated for tensor type, matching shape,
+and shared right-hand-side dtype/device. Inputs must be float32/float64 on the
+same device; JIT capture and replay are rejected.
 
 `sm.linalg.bicgstab(matrix, right_hand_side, options)` solves a general
 (non-symmetric) square system with eager BiCGSTAB iterations. `matrix` may be a
-2D square matrix or batched `{..., n, n}` matrix; `right_hand_side` may be a
-vector `{..., n}` or matrix `{..., n, k}` with right-aligned/broadcast batch
-axes (shared vector RHS may omit batch axes; shared matrix RHS uses explicit
-size-1 leading batch axes). It returns the solution, maximum iteration count,
-and maximum final residual norm across systems. Options accept
-`max_iterations` (default `max(1, 4*n)`), `tolerance` (relative residual
-threshold, default `1e-6`), `x0` (optional matching initial guess with the same
-broadcasting rules), and `preconditioner` (`"jacobi"` diagonal inverse or a
-callable `M^{-1}(r)` applied to each system vector). Jacobi requires nonzero
-finite diagonal entries; breakdowns on zero/non-finite inner products or
-recurrences raise an explicit `linalg.bicgstab breakdown` error. Inputs must be
-float32/float64 on the same device; JIT capture and replay are rejected. The
-final residual norm is computed from `b - A*x` in the original units.
+2D square matrix, a batched `{..., n, n}` matrix, or a matrix-free operator
+callable `apply(x)` following the same vector-contract, validation, and
+single-vector/2D-RHS restriction as `sm.linalg.cg`. For a tensor matrix,
+`right_hand_side` may be a vector `{..., n}` or matrix `{..., n, k}` with
+right-aligned/broadcast batch axes (shared vector RHS may omit batch axes;
+shared matrix RHS uses explicit size-1 leading batch axes). It returns the
+solution, maximum iteration count, and maximum final residual norm across
+systems. Options accept `max_iterations` (default `max(1, 4*n)`), `tolerance`
+(relative residual threshold, default `1e-6`), `x0` (optional matching initial
+guess with the same broadcasting rules), and `preconditioner` (`"jacobi"`
+diagonal inverse or a callable `M^{-1}(r)` applied to each system vector).
+Jacobi requires a tensor matrix with nonzero finite diagonal entries; breakdowns
+on zero/non-finite inner products or recurrences raise an explicit
+`linalg.bicgstab breakdown` error. Inputs must be float32/float64 on the same
+device; JIT capture and replay are rejected. The final residual norm is
+computed from `b - A*x` in the original units.
 
 `sm.linalg.svdvals` and `sm.linalg.eigvalsh` use direct eager CPU
 values-only Householder/Jacobi/QL paths for contiguous untracked inputs (small
@@ -543,23 +553,39 @@ values in the original units.
 
 `sm.linalg.gmres(matrix, right_hand_side, options)` solves a general square
 system with restarted GMRES using right preconditioning and eager residual
-minimization. `matrix` may be 2D or batched `{..., n, n}` and
-`right_hand_side` may be a vector or matrix with the same right-aligned/
-broadcast batch rules as `sm.linalg.bicgstab`, returning the solution, maximum
-iteration count, and maximum final residual norm across systems. Options accept
-`max_iterations` (default `max(1, 4*n)` total Arnoldi iterations), `restart`
-(default `min(n, 20)`, positive exact integer with an effective maximum of `n`),
+minimization. `matrix` may be 2D, batched `{..., n, n}`, or a matrix-free
+operator callable `apply(x)` with the same contract and RHS restrictions as the
+other iterative solvers. For a tensor matrix, `right_hand_side` may be a vector
+or matrix with the same right-aligned/broadcast batch rules as
+`sm.linalg.bicgstab`. It returns the solution, maximum iteration count, and
+maximum final residual norm across systems. Options accept `max_iterations`
+(default `max(1, 4*n)` total Arnoldi iterations), `restart` (default
+`min(n, 20)`, positive exact integer with an effective maximum of `n`),
 `tolerance` (relative residual threshold, default `1e-6`), `x0` (optional
 matching initial guess with the same broadcasting rules), and `preconditioner`
 (`"jacobi"` diagonal inverse or a callable `M^{-1}(r)` applied to each system
 vector).
-Jacobi requires nonzero finite diagonal entries; a zero Hessenberg diagonal
-raises `linalg.gmres breakdown: singular Hessenberg matrix`. Inputs must be
-float32/float64 on the same device; JIT capture and replay are rejected.
+Jacobi requires a tensor matrix with nonzero finite diagonal entries; a zero
+Hessenberg diagonal raises `linalg.gmres breakdown: singular Hessenberg
+matrix`. Inputs must be float32/float64 on the same device; JIT capture and
+replay are rejected.
 The BiCGSTAB and GMRES iteration coefficients are detached scalars. Autograd
 can follow the tensor operations with those coefficients held fixed. For
 derivatives of the solution with respect to the matrix, use
 `sm.linalg.solve` where a dense factorization fits.
+
+When `SNOWMOON_OPENBLAS` names a compatible 32-bit-integer-ABI OpenBLAS
+library, contiguous untracked CPU direct paths use OpenBLAS LAPACK for
+`linalg.solve`/`inv`/`det`/`slogdet`, `linalg.cholesky`/`cholesky_solve` (with
+zero refinement steps), `linalg.qr`, `linalg.svd`/`svdvals`,
+`linalg.eigh`/`eigvalsh`, `linalg.lstsq` (zero refinement), `linalg.lu`, and
+`linalg.solve_triangular` left/right paths in float32 and float64; optional
+CBLAS level-1 `dot`/`nrm2`/`asum` fast paths accelerate contiguous untracked
+CPU `linalg.dot`, `linalg.vecdot`, full/axis-last `linalg.vector_norm`, and
+Frobenius `linalg.matrix_norm`,
+falling back
+to the bundled Lua implementations when the library is absent, inputs are
+non-finite, or transformed/tracked paths require composition.
 
 For contiguous untracked CPU inputs, `sm.linalg.cholesky_solve(matrix, rhs)`
 takes a direct eager path that factors `matrix` and solves vector/matrix right-hand

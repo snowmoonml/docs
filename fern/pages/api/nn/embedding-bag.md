@@ -31,7 +31,9 @@ For a batch with zero bags, pass empty IDs and offsets `{ 0 }`.
 ## Returns
 
 A tensor of shape `{number_of_bags, width}` in the table dtype (FP32 by
-default; float64 preserves output/gradient dtype, BF16 keeps FP32 gradients).
+default; float64 preserves output/gradient dtype, BF16 keeps FP32 gradients;
+under CUDA activation-storage autocast, float32 output storage casts to the
+activation storage dtype while weights and gradients remain float32).
 Empty bags and bags containing only padding return zero vectors. Repeated IDs
 contribute once per occurrence. Backward returns a dense table gradient and can
 also differentiate the per-sample weights.

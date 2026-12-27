@@ -20,6 +20,7 @@ The reference describes the engine development checkout. Check [device and featu
 - [Checkpoints](/api/checkpoint)
 - [Indexed batching](/api/data/batches)
 - [Text tokenizers](/api/data/tokenizer)
+- [NumPy arrays](/api/data/npy)
 - [Checkpointable streams](/api/data/stream)
 - [Parallel loading and prefetch](/api/data/prefetch)
 - [Native operator context](/api/extension)
