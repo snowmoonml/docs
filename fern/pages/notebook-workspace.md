@@ -26,5 +26,3 @@ gain = snowmoon.slider("Gain", 0, 10, 1, 3)
 ```
 
 In a second cell, run `gain:get() * 2`. It shows `6` initially. Move the slider and rerun the second cell to use the new value.
-
-See the [Notebook guide](https://github.com/snowmoonml/notebook/blob/main/docs/guide.md#install-the-jupyter-kernel) for installing the standalone LuaJIT kernel in Jupyter.

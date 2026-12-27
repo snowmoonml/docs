@@ -27,9 +27,8 @@ title. The horizontal axis shows each value's one-based position in the array.
 snowmoon.plot({0.81, 0.57, 0.39, 0.28}, "Example loss")
 ```
 
-To plot measured loss, run the [layer tutorial](/models) or open
-[Fit a line with Snowmoon](https://github.com/snowmoonml/notebook/blob/main/examples/fit-a-line.ipynb)
-from the Notebook checkout and choose **Run all**.
+To plot measured loss, run the [layer tutorial](/models) and pass its recorded
+loss values to `snowmoon.plot`.
 
 ## Embed audio or structured data
 
