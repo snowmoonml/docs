@@ -2,6 +2,7 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
+  site: 'https://blog.snowmoonml.com',
   integrations: [
     starlight({
       title: 'Snowmoon',
