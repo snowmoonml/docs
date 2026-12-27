@@ -29,7 +29,26 @@ If the shell cannot find `snowmoon`, add `$HOME/.local/bin` to `PATH`.
 Run `snowmoon doctor` to verify the installation. From the checkout,
 `make check-install` checks build prerequisites.
 
+## Install with LuaRocks
+
+The [Snowmoon LuaRocks package](https://luarocks.org/modules/snowmoon/snowmoon)
+builds from source. It requires a C compiler and an existing LuaJIT 2.1 build
+with GC64. Set `LUAJIT_PREFIX` to the directory containing `bin/luajit` and
+the LuaJIT headers.
+
+```sh
+luarocks --lua-dir="$LUAJIT_PREFIX" --lua-version=5.1 --tree="$HOME/.luarocks" \
+  --only-server=https://luarocks.org/manifests/snowmoon install snowmoon 0.1.0-1
+export PATH="$HOME/.luarocks/bin:$PATH"
+export SNOWMOON_LUAJIT="$LUAJIT_PREFIX/bin/luajit"
+snowmoon doctor
+```
+
 ## Run a Lua script
+
+From an engine checkout, run the example below. If you used the prebuilt
+installer, you can also run the CPU example command printed at the end of
+installation.
 
 ```sh
 snowmoon run examples/quickstart.lua
@@ -38,7 +57,7 @@ snowmoon run examples/quickstart.lua
 The example trains a two-point classifier on the CPU with no dataset download.
 
 ```text
-cpu | loss 0.693147 -> 0.021477 | 2/2 correct
+cpu | loss 0.693147 -> 0.021478 | 2/2 correct
 ```
 
 Continue with [your first training script](/training), set up [CUDA](/cuda) or
