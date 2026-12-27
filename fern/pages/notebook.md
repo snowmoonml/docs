@@ -3,9 +3,8 @@ title: Start a notebook
 description: Run LuaJIT cells in Snowmoon Notebook or use its standalone Jupyter kernel.
 ---
 
-Snowmoon Notebook is in preview. The workflow below assumes you already have
-Notebook and the [Snowmoon CLI](/engine) installed. Public installation
-instructions will accompany the Notebook release.
+Install the [Snowmoon CLI](/engine) and [Snowmoon Notebook](https://github.com/snowmoonml/notebook#install)
+before starting this guide.
 
 ## Launch
 

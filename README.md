@@ -1,7 +1,9 @@
 # Snowmoon Docs
 
-Documentation for [Snowmoon ML](https://github.com/snowmoonml/snowmoonml),
-with a preview of Snowmoon Notebook.
+Documentation for [Snowmoon ML](https://github.com/snowmoonml/snowmoonml)
+and [Snowmoon Notebook](https://github.com/snowmoonml/notebook).
+
+Read the published guides and Lua API reference at [docs.snowmoonml.com](https://docs.snowmoonml.com).
 
 ## Preview in Fern
 
