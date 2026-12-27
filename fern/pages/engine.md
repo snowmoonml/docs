@@ -5,8 +5,8 @@ description: Install Snowmoon ML and run a first training example.
 
 ## Install a prebuilt release
 
-When prebuilt assets are available on [GitHub Releases](https://github.com/snowmoonml/snowmoonml/releases),
-install on macOS ARM64 or Linux x86-64 without a compiler or LuaRocks.
+Prebuilt releases are distributed on [GitHub Releases](https://github.com/snowmoonml/snowmoonml/releases).
+Install on macOS ARM64 or Linux x86-64 without a compiler or LuaRocks.
 
 ```sh
 curl -fsSL https://github.com/snowmoonml/snowmoonml/releases/latest/download/install.sh -o snowmoon-install.sh &&
