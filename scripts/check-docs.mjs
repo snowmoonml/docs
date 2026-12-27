@@ -43,7 +43,15 @@ function checkLinks() {
     }
   }
   assert(broken.size === 0, `Broken documentation links:\n${[...broken].join('\n')}`);
+  const sidebar = html.get('api/index.html')?.match(/<nav\b[^>]*\baria-label="Main"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert(sidebar, 'Could not find the Lua API sidebar');
+  const sidebarLinks = new Set([...sidebar.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)]
+    .map(([, href]) => new URL(href, origin).pathname.replace(/\/$/, '')));
+  const apiPages = [...html.keys()].filter((file) => file.startsWith('api/'));
+  const missing = apiPages.filter((file) => !sidebarLinks.has('/' + file.replace(/\/index\.html$/, '')));
+  assert(missing.length === 0, `Missing Lua API sidebar links:\n${missing.join('\n')}`);
   console.log(`Internal links and anchors passed across ${html.size} rendered pages.`);
+  console.log(`Sidebar links passed for all ${apiPages.length} Lua API pages.`);
 }
 
 const apiProbe = `

@@ -1,5 +1,20 @@
+import { readdirSync } from 'node:fs';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
+
+function apiGroup(label, directory) {
+  // Starlight's directory autogeneration is relative to src/content/docs.
+  // Create slug entries from the Markdown shared with Fern instead.
+  const base = `api/${directory}`;
+  const pages = readdirSync(new URL(`./fern/pages/${base}/`, import.meta.url), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+    .map((entry) => entry.name)
+    .sort();
+  const items = pages.filter((name) => name !== 'index.md')
+    .map((name) => ({ slug: `${base}/${name.slice(0, -3)}` }));
+  if (pages.includes('index.md')) items.unshift({ slug: base, label: 'Overview' });
+  return { label, collapsed: true, items };
+}
 
 export default defineConfig({
   site: 'https://docs.snowmoonml.com',
@@ -22,23 +37,23 @@ export default defineConfig({
           label: 'Lua API',
           items: [
             { label: 'API index', link: '/api/' },
-            { label: 'Tensor creation and methods', collapsed: true, items: [{ autogenerate: { directory: 'api/tensor' } }] },
-            { label: 'Elementwise operations', collapsed: true, items: [{ autogenerate: { directory: 'api/pointwise' } }] },
-            { label: 'Layers and losses', collapsed: true, items: [{ autogenerate: { directory: 'api/nn' } }] },
-            { label: 'Optimizers', collapsed: true, items: [{ autogenerate: { directory: 'api/optim' } }] },
-            { label: 'Autograd', collapsed: true, items: [{ autogenerate: { directory: 'api/autograd' } }] },
-            { label: 'Devices and execution', collapsed: true, items: [{ autogenerate: { directory: 'api/runtime' } }] },
-            { label: 'Random numbers', collapsed: true, items: [{ autogenerate: { directory: 'api/random' } }] },
-            { label: 'Checkpoints', collapsed: true, items: [{ autogenerate: { directory: 'api/checkpoint' } }] },
-            { slug: 'api/data/batches' },
-            { slug: 'api/data/stream' },
-            { slug: 'api/data/webdataset' },
-            { slug: 'api/data/npy' },
-            { slug: 'api/data/prefetch' },
-            { label: 'Native operator context', collapsed: true, items: [{ autogenerate: { directory: 'api/extension' } }] },
-            { label: 'Audio and metrics', collapsed: true, items: [{ autogenerate: { directory: 'api/audio' } }] },
-            { label: 'Classification metrics', collapsed: true, items: [{ autogenerate: { directory: 'api/metrics' } }] },
-            { label: 'Notebook Lua API', collapsed: true, items: [{ autogenerate: { directory: 'api/notebook' } }] },
+            apiGroup('Tensor creation and methods', 'tensor'),
+            apiGroup('Elementwise operations', 'pointwise'),
+            apiGroup('Layers and losses', 'nn'),
+            apiGroup('Optimizers', 'optim'),
+            apiGroup('Linear algebra and einsum', 'linalg'),
+            apiGroup('Autograd', 'autograd'),
+            apiGroup('Devices and execution', 'runtime'),
+            apiGroup('Random numbers', 'random'),
+            apiGroup('Text generation', 'generation'),
+            apiGroup('Checkpoints', 'checkpoint'),
+            apiGroup('Data loading', 'data'),
+            apiGroup('Native operator context', 'extension'),
+            apiGroup('Audio and metrics', 'audio'),
+            apiGroup('Classification metrics', 'metrics'),
+            apiGroup('Evaluation harness', 'eval'),
+            apiGroup('Training diagnostics', 'diagnostics'),
+            apiGroup('Notebook Lua API', 'notebook'),
           ],
         },
         {
