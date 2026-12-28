@@ -1,6 +1,43 @@
 ---
 title: Snowmoon documentation
 description: Install Snowmoon, train models in LuaJIT, and work in Snowmoon Notebook.
+head:
+  - tag: meta
+    attrs:
+      property: "og:title"
+      content: "Snowmoon ML"
+  - tag: meta
+    attrs:
+      property: "og:description"
+      content: "A machine learning framework in LuaJIT for tensor computation, automatic differentiation, and neural networks."
+  - tag: meta
+    attrs:
+      property: "og:type"
+      content: "website"
+  - tag: meta
+    attrs:
+      property: "og:image"
+      content: "https://docs.snowmoonml.com/snowmoon-ml-social-preview.png"
+  - tag: meta
+    attrs:
+      property: "og:image:width"
+      content: "1200"
+  - tag: meta
+    attrs:
+      property: "og:image:height"
+      content: "630"
+  - tag: meta
+    attrs:
+      name: "twitter:title"
+      content: "Snowmoon ML"
+  - tag: meta
+    attrs:
+      name: "twitter:description"
+      content: "A machine learning framework in LuaJIT for tensor computation, automatic differentiation, and neural networks."
+  - tag: meta
+    attrs:
+      name: "twitter:image"
+      content: "https://docs.snowmoonml.com/snowmoon-ml-social-preview.png"
 ---
 
 Snowmoon is a LuaJIT framework for machine learning on CPU and NVIDIA GPUs.
