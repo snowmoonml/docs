@@ -15,6 +15,12 @@ make -s bench BENCH_CASE=gpt-256 BENCH_MODE=time BENCH_DEVICE=cuda
 
 On a CUDA host, `make -s bench BENCH_CASE=gpt-256 BENCH_MODE=check BENCH_DEVICE=cuda` compares one update with the CPU path, including loss, gradients, updated parameters, and optimizer moments. The time runs warm up the workload and report median and range in milliseconds per completed update, throughput, and CUDA allocator peaks. Input setup is outside the timed region. For a comparison, hold the case, dtype, batch, and context fixed and use repeated trials. [Benchmarks](/examples#benchmarks)
 
+On macOS, compatible FP32 and FP64 CPU matrix products use Apple Accelerate
+automatically. Set `SNOWMOON_OPENBLAS` to the path of a shared OpenBLAS library
+with a 32-bit BLAS integer interface to select OpenBLAS on macOS or Linux. Record
+the BLAS library in CPU comparisons. Different implementations can round
+floating-point results differently.
+
 ## Inspect a CUDA timeline
 
 With Nsight Systems on the GPU host, capture the same small benchmark from the engine checkout. The preceding `make bench` command builds the pinned LuaJIT used below.
@@ -38,11 +44,13 @@ print(stats.allocated_bytes, stats.reserved_bytes, stats.peak_allocated_bytes)
 ```
 
 - If live `allocated_bytes` grows across completed updates, inspect references to tensors, saved activations, and retained graphs. Dropping references and collecting Lua garbage can return unreachable blocks to the pool.
+- On a CUDA cache miss, the allocator can trigger collection before requesting more memory from the driver. Compare `proactive_collections` and `device_allocations` alongside peak reserved memory, mean step time, and p99 step time. Collection can reduce peak memory and still add pauses.
 - If `reserved_bytes` grows while live bytes settle, inspect the cached blocks with `sm.memory.snapshot()`. Between runs, `sm.memory.empty_cache()` releases unused blocks. Measure training with a warm cache.
 - For an OOM during backward, compare a smaller microbatch at the same effective batch size. Check peak live bytes and validation loss when evaluating activation recomputation or BF16 storage.
 
-On CPU, use `sm.memory.stats("cpu")` to track tensor storage alongside
-process memory. Measure `allocated_bytes` after an update function returns,
+On CPU, Snowmoon tracks native tensor bytes and can trigger LuaJIT collection
+as allocations grow. Use `sm.memory.stats("cpu")` to track tensor storage
+alongside process memory. Measure `allocated_bytes` after an update function returns,
 then again after a collection boundary such as `sm.memory.scope(update)`.
 The scope runs the update and collects unreachable Lua objects after it
 returns. If bytes settle after collection, compare this update-boundary

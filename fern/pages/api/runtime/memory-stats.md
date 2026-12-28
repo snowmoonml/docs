@@ -23,5 +23,6 @@ For CUDA, a table with the following fields (this call initializes the backend i
 | `cache_hits`, `device_allocations`, `device_frees` | Counts of reused blocks, driver allocations, and driver frees. |
 | `released_bytes` | Bytes returned to the driver. |
 | `pressure_retries` | Retries after driver memory allocation failures. |
-| `proactive_collections`, `pressure_collections` | Collections before an expected shortage and collections triggered by allocation failures. |
+| `proactive_collections` | Collections on a cache miss when live bytes cross the allocator's growth threshold or the request would exceed the pool cap or estimated free GPU memory. |
+| `pressure_collections` | Collections triggered by a driver allocation failure when the request has yet to trigger collection. |
 | `limit_rejections` | Requests rejected by the pool cap. |
