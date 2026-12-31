@@ -41,7 +41,7 @@ Both BF16 scopes require Ampere or newer. You can combine them. Compare validati
 
 `sm.memory.empty_cache()` returns unused blocks to the driver. Run `collectgarbage("collect")` before trimming if you have dropped Lua references and want their buffers to become eligible. `sm.memory.set_limit(bytes)` caps Snowmoon's pool. Driver and library allocations can use memory outside that pool.
 
-For replaying activations during backward, see [Activation recomputation](/recomputation). To time updates or inspect kernel launches, follow [Benchmark and profile training](/performance).
+For replaying activations during backward, see [Activation recomputation](/recomputation). To time updates or inspect kernel launches, follow [Benchmark and profile training](/performance). For prefill, decode, and request-level VRAM measurements, see [Benchmark CUDA inference](/inference-benchmarks).
 
 For lower-level execution, see [streams and events](/api/runtime/cuda-streams),
 [fixed-shape CUDA Graph replay](/api/runtime/cuda-graph), and

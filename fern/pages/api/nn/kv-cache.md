@@ -32,7 +32,11 @@ reusing allocated buffers.
 By default the cache stores the full dense prefix using lazy backing growth:
 `allocated_capacity()` starts at `0` and grows as needed up to the logical
 `capacity()`, preserving earlier entries and reusing grown buffers across
-`truncate`/`reset`. A failed append leaves the populated prefix and backing
+`truncate`/`reset`. Set `preallocate = true` to reserve the full backing
+capacity on the first successful append when the maximum request length is
+known. This option requires a dense cache and is unavailable with `window_size`.
+It can reduce growth allocations at the cost of committing the full capacity
+up front. A failed append leaves the populated prefix and backing
 capacity available for a retry. `reorder(sources)` copies live entries into
 the requested batch order and preserves the backing capacity. Duplicate row
 indices let beams share a prefix and append their own suffixes. An identity

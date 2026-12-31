@@ -28,6 +28,8 @@ calling `fn`. An aligned native CPU tensor can be a read-only zero-copy view.
 Its storage stays mapped while the tensor or any of its aliases is live.
 Clone the view to get writable storage. Set the outer
 `options.float16 = "float32"` to enable F16 decoding.
+For `read(name, { device = "cuda" })`, an aligned native payload with a matching
+dtype copies directly from the mapping into writable device storage.
 U8/I8/I16/U16 decode to `int32`, U32 decodes to `int64`, and F8_E4M3/F8_E5M2
 decode to `float32`; widened integer tensors keep their canonical integer dtype
 unless a floating conversion is requested.
