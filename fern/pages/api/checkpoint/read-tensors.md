@@ -18,8 +18,10 @@ Reads one Safetensors file or a sharded Safetensors index (`*.safetensors.index.
 - `options.dtype` casts every floating-point returned tensor to a floating dtype (`"float32"`, `"float64"`, `"float16"`, or `"bfloat16"`); non-floating tensors keep their stored dtype. The option validates before reading and composes with `float16 = "float32"` and `device`.
 - `options.mmap = true` maps the file or each shard in the index and returns
   read-only zero-copy CPU tensor views when a native tensor's payload offset is
-  aligned for its dtype. Unaligned payloads, widened/extended encodings, and
-  explicit dtype/device conversions return copied tensors. Each zero-copy view
+  aligned for its dtype. With `device = "cuda"`, an aligned native payload
+  whose dtype matches the requested dtype copies directly from the mapping
+  into writable device storage. Unaligned payloads and encodings that need
+  conversion use the regular copy path. Each zero-copy CPU view
   retains the mapping after the source file is closed, atomically replaced, or
   removed. The mapping releases when the last view or alias is collected.
   Treat mapped file contents as immutable and use atomic replacement for

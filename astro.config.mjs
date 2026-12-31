@@ -29,7 +29,8 @@ export default defineConfig({
           label: 'Training guides',
           items: [
             { slug: 'cuda' }, { slug: 'metal' }, { slug: 'checkpoints' }, { slug: 'training-epochs' }, { slug: 'batching' },
-            { slug: 'recomputation' }, { slug: 'performance' }, { slug: 'examples' },
+            { slug: 'recomputation' }, { slug: 'performance' },
+            { slug: 'inference-benchmarks' }, { slug: 'examples' },
           ],
         },
         { label: 'Notebook', items: [{ slug: 'notebook' }, { slug: 'notebook-workspace' }, { slug: 'notebook-output' }] },

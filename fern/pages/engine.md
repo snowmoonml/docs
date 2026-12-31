@@ -33,16 +33,28 @@ Run `snowmoon doctor` to verify the installation. From the checkout,
 
 The [Snowmoon LuaRocks package](https://luarocks.org/modules/snowmoon/snowmoon)
 builds from source. It requires a C compiler and an existing LuaJIT 2.1 build
-with GC64. Set `LUAJIT_PREFIX` to the directory containing `bin/luajit` and
-the LuaJIT headers.
+with GC64. Configure LuaRocks for LuaJIT and make `luajit` available on
+`PATH`.
 
 ```sh
-luarocks --lua-dir="$LUAJIT_PREFIX" --lua-version=5.1 --tree="$HOME/.luarocks" \
-  --only-server=https://luarocks.org/manifests/snowmoon install snowmoon 0.1.0-1
-export PATH="$HOME/.luarocks/bin:$PATH"
-export SNOWMOON_LUAJIT="$LUAJIT_PREFIX/bin/luajit"
+luarocks install snowmoon
 snowmoon doctor
 ```
+
+If the shell cannot find `snowmoon`, add your LuaRocks tree's `bin` directory
+to `PATH`. To select a custom LuaJIT build, pass
+`--lua-dir="$LUAJIT_PREFIX" --lua-version=5.1` before `install`. Point
+`LUAJIT_PREFIX` to the directory containing `bin/luajit` and its headers.
+
+The original `0.1.0-1` rock requires an explicit runtime path. With LuaJIT
+on `PATH`, set it before running `snowmoon doctor`.
+
+```sh
+export SNOWMOON_LUAJIT="$(command -v luajit)"
+```
+
+Newer launchers use `luajit` on `PATH` when the installation has no bundled
+runtime. An explicit `SNOWMOON_LUAJIT` path takes precedence in either case.
 
 ## Run a Lua script
 

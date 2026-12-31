@@ -5,6 +5,9 @@ description: Measure completed updates, inspect CUDA work, and distinguish live 
 
 ## Establish a training baseline
 
+For model loading, prefill, decode, and memory across generated requests,
+see [Benchmark CUDA inference](/inference-benchmarks).
+
 Run from the engine checkout. These examples use seeded synthetic inputs and require no dataset download.
 
 ```sh
